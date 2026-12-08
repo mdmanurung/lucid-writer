@@ -1,0 +1,9 @@
+case	arm	model	expectations_passed	expectations	skill_loaded_runs	runs
+grant_aims_keeps_plans_as_plans	skill	claude-sonnet-5-5	8	8	2	2
+grant_aims_keeps_plans_as_plans	skill	claude-haiku-5-5	8	8	2	2
+grant_aims_keeps_plans_as_plans	noskill	claude-sonnet-5-5	8	8	0	2
+grant_aims_keeps_plans_as_plans	noskill	claude-haiku-5-5	8	8	0	2
+grant_vague_word_not_invented	skill	claude-sonnet-5-5	6	6	2	2
+grant_vague_word_not_invented	skill	claude-haiku-5-5	6	6	1	2
+grant_vague_word_not_invented	noskill	claude-sonnet-5-5	6	6	0	2
+grant_vague_word_not_invented	noskill	claude-haiku-5-5	6	6	0	2
