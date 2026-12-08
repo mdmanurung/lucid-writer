@@ -37,6 +37,8 @@ def read_jsonl(path):
 
 
 def main():
+    assert any(x["message"].startswith("sales") for x in lint("A groundbreaking assay.")), "lint rules are inert"
+
     # Runs whose reply held no rewrite are excluded, as in ANALYSIS_PLAN.md row 7.
     notes = {r["id"]: r["note"] for r in read_jsonl(SOURCE / "judgements.jsonl")}
     no_rewrite = {
