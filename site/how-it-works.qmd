@@ -15,6 +15,7 @@ One short file, [`SKILL.md`](https://github.com/mdmanurung/lucid-writer/blob/mai
 | [`prose.md`](https://github.com/mdmanurung/lucid-writer/blob/main/skills/lucid-writer/references/prose.md) | coherence, concision, generic-prose cleanup |
 | [`review.md`](https://github.com/mdmanurung/lucid-writer/blob/main/skills/lucid-writer/references/review.md) | critique and submission preflight |
 | [`reporting.md`](https://github.com/mdmanurung/lucid-writer/blob/main/skills/lucid-writer/references/reporting.md) | study-design reporting guidelines |
+| [`grant.md`](https://github.com/mdmanurung/lucid-writer/blob/main/skills/lucid-writer/references/grant.md) | grant and fellowship proposals |
 | [`project-state.md`](https://github.com/mdmanurung/lucid-writer/blob/main/skills/lucid-writer/references/project-state.md) | long-running manuscripts |
 | [`patterns.md`](https://github.com/mdmanurung/lucid-writer/blob/main/skills/lucid-writer/references/patterns.md) | generic-prose patterns and their fixes, loaded from `prose.md` |
 

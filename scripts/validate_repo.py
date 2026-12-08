@@ -104,7 +104,7 @@ def main() -> int:
 
     required_refs = [
         "structure.md", "evidence.md", "prose.md", "patterns.md",
-        "review.md", "reporting.md", "project-state.md"
+        "review.md", "reporting.md", "project-state.md", "grant.md"
     ]
     ref_dir = SKILL.parent / "references"
     for name in required_refs:

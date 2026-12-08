@@ -172,6 +172,16 @@ License: MIT. © 2026 Mike Gvozdev.
 
 Ideas adopted for the always-on hook: a flag file that survives the session, hooks that fail open, and a status line that names how to turn the mode off. Its rewrite prompts send text to a second model and were not adopted.
 
+## Grant-writing advice
+
+### Arjun Raj and colleagues — tools for science
+https://arjun-raj-lab.gitbook.io/arjun-rajs-tools-for-science
+
+### Austin Z. Henley — on a funded NSF CAREER proposal
+https://austinhenley.com/blog/500kgrant.html
+
+Ideas adopted, in original wording, in `references/grant.md`: the specific aims page order, the vague words to question, the five reviewer questions and one proposal section order. These are individual researchers' advice, not funder policy or tested evidence. We found no licence statement on the pages used.
+
 ## Licensing note
 
 The instructions and code in this repository are original and distributed under the MIT License. Referenced books, articles, documentation, and third-party repositories retain their own copyrights and licenses.
