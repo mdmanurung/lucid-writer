@@ -4,9 +4,15 @@ All notable changes to Lucid Writer are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-08
+
 ### Added
 
 - `references/grant.md`: specific aims page, proposal order, vague words to question and a five-question review for grant and fellowship proposals.
+- `lint.py` style flags for unprompted contrasts ("We do not X. We Y.", "This does not mean X. It means Y.", "rather than merely") and sales language.
+- `scripts/build_skill_zip.sh` builds the skill zip for claude.ai.
+- `evals/run_cases.py` runs chosen eval cases in clean sessions; the grant cases' results are under `evals/results/2.1.0/`.
+- `bench/prose/count_filler.py` and its count of the saved rewrites (no style flags found).
 
 ## [2.0.0] - 2026-11-26
 
@@ -294,6 +300,7 @@ The benchmark grades closed-vocabulary judgements by exact string match. It cann
 - Study-design reporting-guideline routing using current authoritative sources.
 - Cross-platform convenience installers for Codex and Claude Code.
 
-[Unreleased]: https://github.com/mdmanurung/lucid-writer/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/mdmanurung/lucid-writer/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/mdmanurung/lucid-writer/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/mdmanurung/lucid-writer/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/mdmanurung/lucid-writer/releases/tag/v1.5.0

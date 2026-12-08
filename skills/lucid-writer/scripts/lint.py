@@ -31,6 +31,11 @@ RULES = [
     ("style", r"\bdue to the fact that\b|\bin order to\b", "wordy construction"),
     ("style", r"\bnot (?:only|just|merely|simply)\b[^.;]{0,80}?\bbut(?: also)?\b", "contrast against a claim no one made; state the point"),
     ("style", r"\b(?:it'?s|it is|this is) not (?:just|only|merely|simply) (?:a|an|the)?\s?\w+(?: \w+)?[;,]\s*(?:it'?s|it is|this is)\b", "contrast against a claim no one made; state the point"),
+    # Also hits an honest pair ("We did not measure X. We measured Y."): review, do not auto-fix.
+    ("style", r"\bwe (?:do not|did not|don't|didn't) [^.!?]{1,80}[.!?]\s+(?:instead,? )?we \w+", "contrast against a claim no one made; state the point"),
+    ("style", r"\b(?:this|that|it) (?:does not|doesn't) mean [^.!?]{1,80}[.!?]\s+it means\b", "contrast against a claim no one made; state the point"),
+    ("style", r"\brather than (?:merely|simply|just)\b", "contrast against a claim no one made; state the point"),
+    ("style", r"\b(?:groundbreaking|cutting[- ]edge|unprecedented|powerful|state[- ]of[- ]the[- ]art|first[- ]ever|unlock(?:s|ed|ing)?)\b", "sales language; keep only with the comparison that supports it"),
     ("style", r"\blet that sink in\b|\bread that again\b|\band the best part\?|\bhere'?s the (?:thing|kicker)\b", "staged emphasis; state the fact"),
     ("style", r"\b(?:serves?|serving|stands?) as (?:a|an|the)\b|\bboasts?\b", "inflated verb; try 'is' or 'has'"),
     ("style", r",\s*(?:highlighting|underscoring|emphasi[sz]ing|reflecting|showcasing)\b", "-ing rider; check it does not upgrade the claim"),
@@ -80,6 +85,20 @@ def lint(text: str, suffix: str = "") -> list[dict]:
                         "match":missing})
     return sorted(out, key=lambda x:(x["line"],x["severity"],x["message"]))
 
+# Each sentence must draw a flag with this message.
+FILLER = [
+    ("contrast", "We do not simply compare means. We model donor variation."),
+    ("contrast", "We do not use bulk averages. We use single cells."),
+    ("contrast", "We didn't pool donors. Instead, we modelled them."),
+    ("contrast", "This does not mean X. It means Y."),
+    ("contrast", "We used single cells rather than merely bulk averages."),
+    ("sales", "A groundbreaking, cutting-edge framework."),
+    ("sales", "The assay unlocks new biology."),
+]
+# Ordinary prose that must stay quiet.
+PLAIN = ["We did not measure IL-10 in the placebo arm.", "We used single cells rather than bulk averages.",
+         "The study had 80% power."]
+
 def self_test() -> int:
     s = ("It is important to note that this proves proves X. [CITATION NEEDED] "
          "This is not only a marker but also a target. The cohort serves as a model, "
@@ -114,6 +133,12 @@ def self_test() -> int:
                  "that Y binds Z [@smith2020]. The CI was 0.55\u20130.95.")
     if quiet:
         missing.add("false positive: " + quiet[0]["message"])
+    for kind, sentence in FILLER:
+        if not any(x["message"].startswith(kind) for x in lint(sentence)):
+            missing.add("filler: " + sentence)
+    for sentence in PLAIN:
+        if lint(sentence):
+            missing.add("false positive: " + sentence)
     if missing:
         print("Self-test failed:", sorted(missing)); return 1
     print("lint self-test OK"); return 0
