@@ -4,6 +4,10 @@ All notable changes to Lucid Writer are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `references/grant.md`: specific aims page, proposal order, vague words to question and a five-question review for grant and fellowship proposals.
+
 ## [2.0.0] - 2026-11-26
 
 ### Changed (breaking)

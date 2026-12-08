@@ -40,4 +40,13 @@ The always-on hook design (persistent flag file, fail-open hooks, an off instruc
 - https://github.com/gvzdv/claudish-to-english
 - licensed under the MIT License.
 
+## Grant-writing advice
+
+`skills/lucid-writer/references/grant.md` paraphrases advice from:
+
+- Arjun Raj and colleagues, https://arjun-raj-lab.gitbook.io/arjun-rajs-tools-for-science
+- Austin Z. Henley, https://austinhenley.com/blog/500kgrant.html
+
+We found no licence statement on the pages used, so the file restates the ideas in its own wording and links the originals.
+
 All third-party names, publications, and repositories remain subject to their own licenses and copyrights.
