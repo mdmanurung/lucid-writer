@@ -1,6 +1,6 @@
 # Grant cases, 2.1.0 (2026-12-08)
 
-Rerun with `evals/run_cases.py`; its header describes the isolation. Answers, grades and costs: `runs.jsonl`. Models: `claude-sonnet-5-5`, `claude-haiku-5-5`; grader `claude-opus-5-5`, same vendor, blind to arm and model.
+Rerun with `evals/run_cases.py`; its header describes the isolation. Answers, grades and costs: `runs.jsonl`. Models: `claude-sonnet-5-5`, `claude-haiku-5-5`; grader `claude-opus-5-5`, same vendor. The grader was not told arm or model, but could often infer the arm from the prompt wording and the skill's `[CITATION NEEDED]`-style markers, so it was not blinded.
 
 **Both cases passed in both arms, so they do not show that `grant.md` helps.**
 
