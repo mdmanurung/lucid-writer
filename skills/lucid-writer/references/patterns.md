@@ -67,7 +67,7 @@ These general-prose fixes are wrong in research writing. The evidence rules in `
 
 **C5. Avoiding is and has.** "Serves as", "stands as", "acts as a" (figurative), "boasts", "features", "represents a". Use *is* or *has*. Keep "acts as" for a measured function (an enzyme acts as a catalyst).
 
-**C6. Sales language.** Groundbreaking, cutting-edge, unprecedented, powerful, state-of-the-art, first-ever without a supporting comparison. Remove, or keep with the comparison that supports it.
+**C6. Sales language.** Groundbreaking, cutting-edge, unprecedented, powerful, state-of-the-art, first-ever, "unlocks" without a supporting comparison. Remove, or keep with the comparison that supports it.
 
 ## D. Formatting by rule
 

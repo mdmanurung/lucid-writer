@@ -39,3 +39,5 @@ python bench/gate/gate.py --self-test
 before submitting. CI runs the same steps on Python 3.11 and 3.12.
 
 Never edit or overwrite a snapshot under `bench/skills/`. To benchmark a changed skill, copy it to a new `bench/skills/v<n+1>/` and record its source commit in `bench/skills/SNAPSHOTS.tsv`; `validate_repo.py` fails otherwise.
+
+At each release, run `bash scripts/build_skill_zip.sh` and upload `dist/lucid-writer-skill.zip` to claude.ai; the uploaded copy does not update by itself.

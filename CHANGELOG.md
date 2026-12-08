@@ -7,6 +7,8 @@ All notable changes to Lucid Writer are documented here. The format follows [Kee
 ### Added
 
 - `references/grant.md`: specific aims page, proposal order, vague words to question and a five-question review for grant and fellowship proposals.
+- `lint.py` style flags for unprompted contrasts ("We do not X. We Y.", "This does not mean X. It means Y.", "rather than merely") and sales language.
+- `scripts/build_skill_zip.sh` builds the skill zip for claude.ai.
 
 ## [2.0.0] - 2026-11-26
 
