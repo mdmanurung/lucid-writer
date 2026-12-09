@@ -4,6 +4,10 @@ All notable changes to Lucid Writer are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `bench/filler/`: notes, judge prompt and runner to measure filler in drafts written from notes, with and without lucid-writer. No results yet.
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

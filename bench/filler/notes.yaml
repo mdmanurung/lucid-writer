@@ -1,0 +1,86 @@
+# Drafting notes for the filler measurement. Facts come from each paper's abstract. Added by Claude and not
+# in the abstracts: the limitation bullets and some gap or rationale bullets.
+# Source: PubMed abstracts. Four notes per paper: two Introduction, two Discussion.
+papers:
+  hookworm: 10.1038/s41467-024-50313-0
+  urban: 10.1126/sciadv.adu0419
+  malaria: 10.1038/s41598-022-17725-8
+notes:
+  - id: hookworm-intro-burden
+    section: Introduction
+    bullets:
+      - hookworm infection is a public health problem, mainly in low- and middle-income countries
+      - mass drug administration has not stopped reinfection
+      - a vaccine would complement current control measures
+      - vaccine development needs knowledge of host immune responses
+  - id: hookworm-intro-design
+    section: Introduction
+    bullets:
+      - immune changes after a first hookworm infection are not well described
+      - controlled human infection gives a known start of infection in naive people
+      - "this study: 50 Necator americanus L3 larvae, 4 naive volunteers, 2 years of follow-up"
+      - high-dimensional immunophenotyping, compared with naturally infected endemic populations
+  - id: hookworm-disc-pdc
+    section: Discussion
+    bullets:
+      - plasmacytoid dendritic cell frequency increased in controlled and natural infection
+      - responsiveness to a TLR7/8 ligand was lower in both settings
+      - controlled infection had only 4 volunteers
+  - id: hookworm-disc-treg
+    section: Discussion
+    bullets:
+      - CD45RA+ regulatory T cell frequency increased in controlled and natural infection
+      - ICOS, TNFR2 and LAP were higher in natural infections
+      - in vitro suppressive capacity was higher in natural infections
+      - controlled infection had only 4 volunteers
+  - id: urban-intro-gap
+    section: Introduction
+    bullets:
+      - urbanization changes environmental exposures and lifestyle
+      - these are linked to immune variation, disease susceptibility and vaccine responses
+      - rural-urban immune function is understudied in many populations
+  - id: urban-intro-design
+    section: Introduction
+    bullets:
+      - "compared three groups: rural Senegalese, urban Senegalese, urban Dutch"
+      - single-cell phenotyping, metabolic profiling and functional assays
+      - validation in an independent Indonesian cohort
+  - id: urban-disc-cells
+    section: Discussion
+    bullets:
+      - rural settings had more proinflammatory CD11c+ B cells, associated with altered IgG Fc glycosylation
+      - rural adaptive NK cells responded less to accessory cytokines
+      - rural CD161+ CD4+ T cells produced more cytokines
+      - core rural-urban signatures were also seen in the Indonesian cohort
+  - id: urban-disc-metabolism
+    section: Discussion
+    bullets:
+      - metabolic perturbation experiments covered glycolysis, pentose phosphate pathway and fatty acid synthesis
+      - cytokine responses depended on these pathways differently across populations
+      - rural and urban groups differ in many exposures that were not separated
+  - id: malaria-intro-chmi
+    section: Introduction
+    bullets:
+      - naturally acquired immunity to malaria can be studied with controlled human malaria infection
+      - cryopreserved non-attenuated Plasmodium falciparum sporozoites (PfSPZ), direct venous inoculation
+      - people with lifelong exposure can differ in how well they control parasites
+  - id: malaria-intro-design
+    section: Introduction
+    bullets:
+      - 5 malaria-naive European and 20 lifelong-exposed African adults
+      - blood before, 5 days and 11 days after inoculation
+      - aim, find immune patterns associated with control of microscopic and submicroscopic parasitemia
+  - id: malaria-disc-cd4
+    section: Discussion
+    bullets:
+      - 5/5 Europeans and 12/20 Africans became thick blood smear positive; 8/20 Africans stayed negative
+      - smear-negative Africans had more IFNg-producing CD4+ T cells at baseline
+      - these cells decreased by day 5
+      - observational comparison, small groups
+  - id: malaria-disc-gd
+    section: Discussion
+    bullets:
+      - smear-negative Africans split into PCR positive and PCR negative
+      - higher baseline IFNg+TNF+ CD8+ gamma-delta T cells were associated with staying smear and PCR negative
+      - these cells decreased within five days
+      - possible explanations are liver-stage immunity or rapid clearance of blood-stage parasites

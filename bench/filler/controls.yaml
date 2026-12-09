@@ -1,0 +1,16 @@
+# Hand-written check of the judge. `filler` lists the sentence numbers it must mark; no others.
+- id: planted-a
+  filler: [2, 4]
+  text: Hookworm reinfection continues despite mass drug administration. These findings underscore the importance of vaccine research. We sampled four volunteers for two years. Taken together, this work paves the way for transformative advances.
+- id: planted-b
+  filler: [1, 3]
+  text: We do not simply count cells. We measured their frequency and function in 25 adults. IFNg-producing cells fell by day 5, highlighting their pivotal role in protection.
+- id: planted-c
+  filler: [2, 3]
+  text: Rural participants had more CD11c+ B cells than urban participants. At its core, immunity is the language of the environment. Our cutting-edge platform unlocks the immune system.
+- id: clean-a
+  filler: []
+  text: Plasmacytoid dendritic cell frequency increased after controlled infection and in natural infection. Responsiveness to a TLR7/8 ligand was lower in both settings. Only four volunteers were infected, so the size of these changes is uncertain.
+- id: clean-b
+  filler: []
+  text: Naturally acquired immunity to malaria develops with repeated exposure. However, the cell types associated with parasite control are not well defined. We therefore compared exposed and naive adults before and after challenge.
