@@ -6,7 +6,11 @@ All notable changes to Lucid Writer are documented here. The format follows [Kee
 
 ### Added
 
-- `bench/filler/`: notes, judge prompt and runner to measure filler in drafts written from notes, with and without lucid-writer. No results yet.
+- `bench/filler/`: notes, judge prompt and runner to measure filler in drafts written from notes, with and without lucid-writer. The first run cut filler about 30% and the judge was unstable; see `bench/filler/results/README.md`.
+
+### Changed
+
+- The always-on prose rules and `patterns.md` A1 and A2 now name "A rather than B" contrasts, and keep closing lines that state a consequence, a need or a limit.
 
 ## [2.1.0] - 2026-12-08
 

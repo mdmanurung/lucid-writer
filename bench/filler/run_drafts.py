@@ -6,7 +6,8 @@ Setups: none; always-on (hooks/rules/prose.md + full.md as appended system promp
 skill (skills/lucid-writer/ as a plugin, requested in the prompt). Sessions load no user settings.
 Run:     uv run --quiet --no-project --with pyyaml --with matplotlib bench/filler/run_drafts.py STAGE
          STAGE: controls (check the judge) | probe (no setup, 1 draft per note and model) |
-                full (all setups, 3 repeats). Stages spend model quota.
+                full (all setups, 3 repeats) | rejudge (judge the saved full drafts again with the
+                current judge prompt, no new drafting). Stages spend model quota.
 Inputs:  notes.yaml, judge_prompt.md, controls.yaml, ../../hooks/rules/, ../../skills/lucid-writer/
 Outputs: results/<stage>/drafts.jsonl    one row per draft: text, marked sentences, words, rate
          results/<stage>/marked.tsv      every marked sentence, for the human read
@@ -107,10 +108,22 @@ def main():
         if stage == "controls":
             check_judge(workdir)
             return
-        setups, reps = STAGES[stage]
-        out = HERE / "results" / stage
+        out = HERE / "results" / ("full-rejudged" if stage == "rejudge" else stage)
         out.mkdir(parents=True)  # never overwrite a run
         check_judge(workdir)
+        if stage == "rejudge":
+            saved = [json.loads(line) for line in (HERE / "results" / "full" / "drafts.jsonl").read_text().splitlines()]
+
+            def again(row):
+                marked, words, cost = judge(row["text"], workdir)
+                return row | {"marked": marked, "words": words, "rate": 100 * len(marked) / words,
+                              "cost_usd": cost}
+
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                rows = list(pool.map(again, saved))
+            write(out, rows, ["none", "always-on", "skill"])
+            return
+        setups, reps = STAGES[stage]
         shutil.copytree(ROOT / "skills" / "lucid-writer", plugin / "skills" / "lucid-writer",
                         ignore=shutil.ignore_patterns("__pycache__"))
         (plugin / ".claude-plugin").mkdir()
@@ -135,6 +148,10 @@ def main():
         with ThreadPoolExecutor(max_workers=4) as pool:
             rows = list(pool.map(run, jobs))
 
+    write(out, rows, setups)
+
+
+def write(out, rows, setups):
     (out / "drafts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     with (out / "marked.tsv").open("w", newline="") as f:
         writer = csv.writer(f, delimiter="\t")

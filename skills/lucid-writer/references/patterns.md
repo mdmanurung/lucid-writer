@@ -29,12 +29,12 @@ These general-prose fixes are wrong in research writing. The evidence rules in `
 
 ## A. Staging instead of stating (act on one sighting)
 
-**A1. Contrast against a claim no one made.** "Not only X but also Y"; "not X but Y"; "This does not mean X. It means Y."; "X rather than merely Y". The negative half inflates the positive half. State Y. Keep the contrast when X is a belief the reader or the literature actually holds, and cite it.
+**A1. Contrast against a claim no one made.** "Not only X but also Y"; "not X but Y"; "This does not mean X. It means Y."; "X rather than merely Y". The negative half inflates the positive half. State Y. "A rather than B", "instead of B" and "not in place of B" are the same move when no one proposed B: say what A does and drop B. Keep the contrast when X is a belief the reader or the literature actually holds, and cite it.
 
 > Before: These results are not merely descriptive; they reveal a fundamental mechanism of immune regulation.
 > After: These results describe [what was measured]. (Any mechanistic claim needs its own evidence.)
 
-**A2. Closers that restate.** A last sentence or one-line paragraph that names what the paragraph just showed ("This highlights the importance of...", "These findings are significant."), the same closer after each section, or a row of fragments. Cut it. Keep a final sentence that adds a consequence, a limit or the next question.
+**A2. Closers that restate.** A last sentence or one-line paragraph that restates the design or aim just given, or only asserts significance ("This highlights the importance of...", "These findings are significant."), the same closer after each section, or a row of fragments. Cut it. Keep a final sentence that states a consequence, a need, a bounded takeaway, a limit or the next question.
 
 **A3. Aphorisms and fake depth.** "At its core", "the real question is", "what truly matters", "X is the language of Y", "lies at the heart of". Replace with the specific claim.
 
