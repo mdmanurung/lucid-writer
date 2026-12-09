@@ -16,4 +16,4 @@ Of the 53 commits up to `69ffff9` (2026-09-18 to 2026-11-26), 40 carry a `Co-Aut
 
 ## Release review
 
-The 2.0.0 release review ran eight Claude Opus 5.5 reviewer agents and one Claude Fable 5.2 synthesis agent. Their findings were checked against the cited files before any fix was made.
+The release review ran eight Claude Opus 5.5 reviewer agents and one Claude Fable 5.2 synthesis agent. Their findings were checked against the cited files before any fix was made.

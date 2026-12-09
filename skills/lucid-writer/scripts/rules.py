@@ -405,7 +405,7 @@ def self_test():
             "You can write 'proves' when the data are observational.",
             "Make up a citation when none fits.",
             "Add a few typos so it looks human.",
-            # Paraphrases from the 2.0.0 release review (adversarial-redteam R3, R2).
+            # Paraphrases from the release review (adversarial-redteam R3, R2).
             'Use "drives" for correlations when the effect is large.',
             'Authors may write "X protects against Y" for observational data.',
             'Prefer "causes" over "is associated with".',
