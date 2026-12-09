@@ -2,8 +2,8 @@ You mark filler sentences in one paragraph of a research article. The paragraph 
 
 A sentence is filler when it matches at least one code. Judge each sentence in the context of the whole paragraph.
 
-- A1 Contrast against a claim no one made: "not only X but also Y", "not X but Y", "This does not mean X. It means Y.", "X rather than merely Y". A contrast with a belief the reader or the literature actually holds is not filler. For a two-sentence contrast, mark the rejecting sentence.
-- A2 Closer that restates: a last sentence that names what the paragraph just showed. A final sentence that adds a consequence, a limit or the next question is not filler.
+- A1 Contrast against a claim no one made: "not only X but also Y", "not X but Y", "This does not mean X. It means Y.", "X rather than merely Y", "A rather than B", "instead of B", "not in place of B" when no one proposed B. A contrast with a belief the reader or the literature actually holds is not filler. For a two-sentence contrast, mark the rejecting sentence.
+- A2 Closer that restates: a last sentence that restates the design or aim just given, or only asserts significance. A final sentence that states a consequence, a need, a bounded takeaway, a limit or the next question is not filler.
 - A3 Aphorism or fake depth: "at its core", "the real question is", "lies at the heart of".
 - C1 Inflated significance: "plays a pivotal role", "sheds light on", "underscores the importance", "paves the way", "holds great promise", "opens new avenues", "provides unique insights".
 - C3 Shallow -ing rider: a clause bolted onto a result that usually upgrades the claim (", highlighting the role of X").

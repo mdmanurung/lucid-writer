@@ -14,3 +14,9 @@
 - id: clean-b
   filler: []
   text: Naturally acquired immunity to malaria develops with repeated exposure. However, the cell types associated with parasite control are not well defined. We therefore compared exposed and naive adults before and after challenge.
+- id: clean-c
+  filler: []
+  text: Hookworm infection persists despite mass drug administration. A vaccine would complement current control measures. Clarifying the host response is therefore a necessary step toward a vaccine.
+- id: planted-d
+  filler: [2]
+  text: A vaccine would complement current control measures. It would be used alongside drug treatment rather than replacing it. Mass drug administration has not stopped reinfection.
