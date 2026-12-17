@@ -69,7 +69,7 @@ Replace rhetoric with the actual result, relation, or implication when supported
 
 Also remove duplicate summaries and endings that merely restate the paragraph.
 
-When tightening, a qualifier that carries a design limit or uncertainty (*exploratory*, *may*, *computed on the same runs*) is part of the claim, not filler. Keep it unless the evidence changed. `scripts/qualifier_check.py SOURCE REVISED` lists the ones a revision dropped.
+When tightening, a qualifier that carries a design limit or uncertainty (*exploratory*, *may*, *computed on the same runs*) is part of the claim, not filler. Keep it unless the evidence changed. `scripts/qualifier_check.py SOURCE REVISED --parity` (adding `--ledger .lucid-writer/claims.csv` when present) flags count- and sentence-matched qualifier drops as well as dropped/introduced citations and numbers.
 
 ## 4. Generic model-like patterns
 

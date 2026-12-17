@@ -21,6 +21,7 @@ function Install-Skill([string]$Destination) {
         else { Remove-Item -Recurse -Force $Destination }
     }
     Copy-Item -Recurse -Force $SkillSource $Destination
+    Get-ChildItem -Path $Destination -Directory -Recurse -Filter "__pycache__" | Remove-Item -Recurse -Force
     Write-Host "Installed skill -> $Destination"
 }
 
@@ -47,8 +48,32 @@ function Install-Claude {
     if (-not $SkillOnly) {
         Install-AgentFiles (Join-Path $Root "agents") (Join-Path $HOME ".claude\agents") "*.md"
     }
+    Write-Host "Note: always-on mode, /lucid-writer:learn and /lucid-writer:rules come with the Claude Code and Antigravity plugins."
+}
+
+function Show-PythonHint {
+    foreach ($Py in @("python3.13", "python3.12", "python3.11", "python3", "python", "py")) {
+        $Cmd = Get-Command $Py -ErrorAction SilentlyContinue
+        if ($Cmd) {
+            $PrevErrorAction = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'Continue'
+                & $Py -c "import sys; sys.exit(sys.version_info < (3, 11))" 2>$null
+                if ($LASTEXITCODE -eq 0) {
+                    Write-Host "Helper scripts: run them with $Py (they need Python 3.11 or newer)."
+                    return
+                }
+            } catch {
+                continue
+            } finally {
+                $ErrorActionPreference = $PrevErrorAction
+            }
+        }
+    }
+    Write-Host "Helper scripts need Python 3.11 or newer; none was found on PATH. The skill itself works without them."
 }
 
 if ($Target -eq "codex") { Install-Codex }
 elseif ($Target -eq "claude") { Install-Claude }
 else { Install-Codex; Install-Claude }
+Show-PythonHint

@@ -6,11 +6,14 @@ Use `.lucid-writer/` only for substantial ongoing work.
 .lucid-writer/
 ├── brief.md
 ├── claims.csv
+├── evidence.csv    # optional
 ├── outline.md
 ├── decisions.md
 ├── review.md
 └── voice.md        # optional
 ```
+
+Create it with `python3 <skill-dir>/scripts/init_project.py .` (add `--with-evidence` to include `evidence.csv`). Hooks and `rules.py` locate `.lucid-writer/` automatically from manuscript subdirectories up to the enclosing `.git` root.
 
 ## Files
 
@@ -26,7 +29,7 @@ Use `.lucid-writer/` only for substantial ongoing work.
 
 **review.md** — unresolved issues, severity, location, repair, verification.
 
-**voice.md** — observed author/team preferences. Never overrides evidence or reporting rules. The Claude Code always-on hooks inject it only after `/lucid-writer:rules trust` records its sha256; any edit needs trust again.
+**voice.md** — observed author/team preferences. Never overrides evidence or reporting rules. The always-on plugin hooks inject it only after two-step trust (`/lucid-writer:rules trust --show`, or `lucid-writer-rules` in Antigravity, followed by `trust --sha256 <hash>`); any edit needs trust again. Symlinked project `voice.md` and `rules.json` files are never loaded (a global `voice.md` may be a symlink to a regular file `<= 64 KB`).
 
 To draft it from your own papers, run `python3 <skill-dir>/scripts/voice_profile.py paper1.md paper2.md --author "Name" --author-position first --out .lucid-writer/voice.md`. The script measures sentence length, punctuation and word rates, and copies verbatim sample sentences. Prefer, Avoid and terminology stay as prompts for the author. Use `--author-position other` when you are not first or sole author; the profile then warns that the text may reflect co-authors. A voice sets rhythm and wording only; it never adds claims, removes hedges or overrides evidence.
 

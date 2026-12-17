@@ -19,7 +19,7 @@ Never improve a lower-priority property by damaging a higher-priority one.
 
 1. **Evidence bounds the prose.** Never invent or strengthen data, methods, statistics, citations, mechanisms, causal claims, or generalizations. Never claim to have verified a source you did not read.
    This holds for text you revise, too: lower a claim the design cannot support, even when the author wrote it. "This affected X" between two observed changes becomes "this was accompanied by changes in X". Lowering a claim is not dropping a finding; keep the finding and its numbers.
-2. **Preserve scientific content.** Keep numbers, units, effect direction, uncertainty, citations, technical terms, design/method details that affect interpretation, and explicit caveats unless verified evidence requires a change.
+2. **Preserve scientific content.** Keep numbers, units, effect direction, uncertainty, citations, technical terms, design/method details that affect interpretation, and explicit caveats and scope/design qualifiers (*exploratory*, *post hoc*, *detectably*, *in-sample*/*same runs*, *ex vivo*/*in vitro*, *may*/*appeared*) unless verified evidence requires a change.
 3. **Use the smallest intervention that solves the task.** A copyedit is not a restructuring exercise.
 4. **Mark gaps instead of filling them.** Put `[EVIDENCE NEEDED]` or `[CITATION NEEDED]` at the claim itself. Draft by default: markers stay inline, at the claim. When the user asks for final, clean or submission-ready text, keep the text free of brackets and list each marker after it, quoting the sentence it belongs to. That list is part of the artifact under item 8, and no gap is ever dropped.
 5. **Separate observation from interpretation.** Distinguish internally among result, literature-supported fact, inference, and hypothesis.
@@ -143,7 +143,7 @@ For full manuscripts/reports:
 - check internal references and artifact consistency;
 - apply the current study-design reporting guideline when relevant;
 - run deterministic checks if available (`python3 <skill-dir>/scripts/lint.py <file>`, where `<skill-dir>` holds this `SKILL.md`; the scripts need Python 3.11+, so use `python3.11` or newer where `python3` is older);
-- when a before and after version exist, run `scripts/qualifier_check.py SOURCE REVISED`, adding `--ledger .lucid-writer/claims.csv` when that file exists; a ledger-qualifier error blocks release;
+- when a before and after version exist, run `scripts/qualifier_check.py SOURCE REVISED --parity`, adding `--ledger .lucid-writer/claims.csv` when that file exists; a ledger-qualifier error blocks release;
 - in a Mycelium repository with mycelium-extra, run its checks before preflight through its own skills, which own the invocation: `/mycelium-extra:verify` (`report <hash> --claims <doc>`, one call per plan hash; add `--resolve-citations` for DOI/PMID; needs `.mycelium-extra/gate.json`) and `/mycelium-extra:manuscript-audit`. Read their output; never re-derive it;
 - separate unresolved scientific risks from stylistic issues;
 - state what was not checked.
@@ -166,6 +166,7 @@ Use `.lucid-writer/` only for substantial ongoing projects. Do not create it for
 .lucid-writer/
 ├── brief.md
 ├── claims.csv
+├── evidence.csv    # optional
 ├── outline.md
 ├── decisions.md
 ├── review.md

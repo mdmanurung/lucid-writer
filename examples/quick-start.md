@@ -64,10 +64,10 @@ If you cannot verify a source, mark [CITATION NEEDED] instead of inventing one.
 ## 8. Project mode
 
 ```bash
-python3 <skill-dir>/scripts/init_project.py .
+python3 <skill-dir>/scripts/init_project.py . [--with-evidence]
 ```
 
-`<skill-dir>` is `skills/lucid-writer` in a clone, or `~/.claude/skills/lucid-writer` (Claude Code) or `~/.agents/skills/lucid-writer` (Codex) after the installer. The helpers need Python 3.11 or newer.
+`<skill-dir>` is `skills/lucid-writer` in a clone, or `~/.claude/skills/lucid-writer` (Claude Code) or `~/.agents/skills/lucid-writer` (Codex) after the installer; with the Claude Code or Antigravity plugin, ask the agent to run the helper using the plugin's copy. Add `--with-evidence` to include `.lucid-writer/evidence.csv`. The helpers need Python 3.11 or newer.
 
 Then:
 
@@ -91,4 +91,12 @@ scientific claims, examples, or citations.
 Use lucid-writer to remove generic LLM-like phrasing from this Discussion while
 preserving facts, statistics, citations, claim strength, uncertainty, and my voice.
 Do not optimize for AI detectors or add artificial quirks.
+```
+
+## 11. Mechanical pre-submission checks
+
+```bash
+python3 <skill-dir>/scripts/lint.py --strict manuscript.md
+python3 <skill-dir>/scripts/validate_ledger.py --strict .lucid-writer/claims.csv
+python3 <skill-dir>/scripts/qualifier_check.py before.md after.md --parity --ledger .lucid-writer/claims.csv
 ```

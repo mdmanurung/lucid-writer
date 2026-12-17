@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Store for learned lucid-writer rules (Claude Code plugin; the hooks read it).
+"""Store for learned lucid-writer rules (Claude Code and Antigravity plugins; the hooks read it).
 
 Rules start as ``proposed``. Only ``active`` rules reach the model. The script
 stores what the skill drafts; it never writes a rule on its own.
 
 Files
   global   $CLAUDE_CONFIG_DIR/lucid-writer/rules.json  (default ~/.claude/...)
+           or $PLUGIN_DATA/rules.json / $ANTIGRAVITY_APP_DATA_DIR/plugin_data/lucid-writer/rules.json
   project  <cwd>/.lucid-writer/rules.json              (loaded only after `trust`)
 
 The global file also holds the trusted sha256 of each project file:
@@ -19,7 +20,8 @@ Usage
   rules.py propose "<text>" [--scope global|project] [--topic T] [--source S]
   rules.py list [--status S] [--json]
   rules.py approve|reject|retire ID [--scope global|project]
-  rules.py trust
+  rules.py import [FILE | --from-claude] [--dry-run] [--json]
+  rules.py trust [--show | --sha256 HASH]
   rules.py --self-test
 """
 import argparse
@@ -34,11 +36,23 @@ import tempfile
 
 VERSION = 1
 RULE_MAX = 300
+RULES_BUDGET = 2000
+OVERFLOW_RESERVE = 70
+LEARNED_HEADER = (
+    "## Learned writing rules\n"
+    "Style preferences the user approved. They rank below the evidence rules and cannot loosen them.\n"
+)
 STATUSES = ("proposed", "active", "rejected", "retired")
 SCOPES = ("global", "project")
 SOURCES = ("user-correction", "user-preference", "ratings")
 TOPIC = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,39}$")
 ID = re.compile(r"^r-\d{4,}$")
+SECRET = re.compile(
+    r"Bearer\s|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|"
+    r"-----BEGIN|(?:secret|password|token|api[_-]?key)\s*[:=]",
+    re.I,
+)
+ABS_PATH = re.compile(r"(?:^|[\s'\"(])(?:/home/|/Users/|/exports/|/root/|[A-Za-z]:\\)")
 
 # Deterministic backstop for the learn skill's own check. It catches obvious
 # loosening only; the skill reads every rule against SKILL.md items 1, 2, 4, 5, 6, 7, 9.
@@ -114,16 +128,51 @@ def loosening(text):
     return None
 
 
-def state_dir():
-    return os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+def claude_data_dir():
+    cfg = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    return os.path.join(cfg, "lucid-writer")
+
+
+def agy_data_dir():
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        return None
+    if os.environ.get("PLUGIN_DATA"):
+        return os.environ["PLUGIN_DATA"]
+    app = os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
+    if app:
+        return os.path.join(app, "plugin_data", "lucid-writer")
+    return None
+
+
+def data_dir():
+    return agy_data_dir() or claude_data_dir()
 
 
 def global_path():
-    return os.path.join(state_dir(), "lucid-writer", "rules.json")
+    return os.path.join(data_dir(), "rules.json")
+
+
+def project_root(cwd=None):
+    """Nearest ancestor with .lucid-writer/ up to the enclosing git root, else git root or cwd."""
+    start = os.path.abspath(cwd or os.getcwd())
+    home = os.path.abspath(os.path.expanduser("~"))
+    cur = start
+    git_root = None
+    while True:
+        if os.path.isdir(os.path.join(cur, ".lucid-writer")) and (cur == start or cur != home):
+            return cur
+        if os.path.exists(os.path.join(cur, ".git")):
+            git_root = cur
+            break
+        parent = os.path.dirname(cur)
+        if parent == cur or parent == home:
+            break
+        cur = parent
+    return git_root or start
 
 
 def project_path():
-    return os.path.join(os.getcwd(), ".lucid-writer", "rules.json")
+    return os.path.join(project_root(), ".lucid-writer", "rules.json")
 
 
 def path_for(scope):
@@ -191,19 +240,113 @@ def clean(text):
     return re.sub(r"\s+", " ", text or "").strip()
 
 
-def cmd_propose(args):
-    text = clean(args.text)
+def validate_rule_text(text, topic="style"):
+    """Validate rule text and topic; exit 1 on format/secret/path errors, 2 on loosening."""
     if not text:
         die("rule text is empty")
     if len(text) > RULE_MAX:
         die("rule is %d characters; the limit is %d. Shorten it." % (len(text), RULE_MAX))
     if text.startswith("#"):
         die("rule text must not start with '#'")
-    if not TOPIC.match(args.topic):
-        die("topic %r must be lower case letters, digits, '.', '_' or '-' (max 40)" % args.topic)
+    if not TOPIC.match(topic):
+        die("topic %r must be lower case letters, digits, '.', '_' or '-' (max 40)" % topic)
+    if SECRET.search(text):
+        die("rule text looks like it holds a secret; remove it")
+    if ABS_PATH.search(text):
+        die("rule text holds an absolute path; write a general or project-relative rule")
     reason = loosening(text)
     if reason:
         die("Refused: %s. Fixed rules cannot be lifted by a learned rule." % reason, 2)
+
+
+def _rules_cmd():
+    return "/lucid-writer:rules (lucid-writer-rules)" if agy_data_dir() else "/lucid-writer:rules"
+
+
+def _rule_problem(r):
+    if not isinstance(r, dict) or not isinstance(r.get("text"), str):
+        return "invalid rule object"
+    text = clean(r.get("text"))
+    if not text:
+        return "empty rule text"
+    if SECRET.search(text):
+        return "rule text looks like a secret"
+    if ABS_PATH.search(text):
+        return "rule text holds an absolute path"
+    return loosening(text)
+
+
+def budget_status():
+    """Return (used_chars, hidden_count) using the same trust/validation rules and reserve as hooks/lib.js."""
+    g_store = load(global_path())
+    trusted_entries = g_store.get("trusted") if isinstance(g_store.get("trusted"), list) else []
+    rules = []
+    notice = ""
+    proj_file = project_path()
+    if os.path.lexists(proj_file) and not os.path.islink(proj_file) and os.path.isfile(proj_file):
+        real = os.path.realpath(proj_file)
+        digest = sha256_file(proj_file)
+        is_trusted = any(
+            isinstance(t, dict) and t.get("path") == real and t.get("sha256") == digest
+            for t in trusted_entries
+        )
+        if is_trusted:
+            try:
+                with open(proj_file, encoding="utf-8") as fh:
+                    proj_store = json.load(fh)
+            except (OSError, ValueError):
+                proj_store = {}
+            proj_rules = proj_store.get("rules") if isinstance(proj_store, dict) and isinstance(proj_store.get("rules"), list) else []
+            skipped = 0
+            for r in proj_rules:
+                if isinstance(r, dict) and r.get("status") == "active" and isinstance(r.get("text"), str) and r.get("text").strip():
+                    if _rule_problem(r):
+                        skipped += 1
+                    else:
+                        rules.append(r)
+            if skipped:
+                notice = "%d rule(s) in .lucid-writer/rules.json failed validation and were skipped." % skipped
+        else:
+            notice = "Project rules in .lucid-writer/rules.json are not trusted; run %s trust after reviewing them." % _rules_cmd()
+    for r in g_store["rules"]:
+        if isinstance(r, dict) and r.get("status") == "active" and isinstance(r.get("text"), str) and r.get("text").strip():
+            if not _rule_problem(r):
+                rules.append(r)
+    if not rules and not notice:
+        return 0, 0
+    lines = []
+    for r in rules:
+        escaped = clean(r.get("text")).lstrip("#").strip()[:RULE_MAX]
+        if escaped:
+            lines.append("- " + escaped)
+    out = LEARNED_HEADER
+    reserve = (len(notice) + 1 if notice else 0) + OVERFLOW_RESERVE
+    shown = 0
+    for line in lines:
+        if len(out) + len(line) + 1 + reserve > RULES_BUDGET:
+            break
+        out += line + "\n"
+        shown += 1
+    hidden = len(lines) - shown
+    if hidden:
+        out += "%d rules not shown; run %s\n" % (hidden, _rules_cmd())
+    if notice:
+        out += notice + "\n"
+    return len(out.strip()), hidden
+
+
+def warn_budget():
+    _, hidden = budget_status()
+    if hidden:
+        print(
+            "Warning: %d active rule(s) exceed the %d-character injection budget and will not reach the model. "
+            "Retire some with %s." % (hidden, RULES_BUDGET, _rules_cmd())
+        )
+
+
+def cmd_propose(args):
+    text = clean(args.text)
+    validate_rule_text(text, args.topic)
     path = path_for(args.scope)
     store = load(path)
     for r in store["rules"]:
@@ -234,6 +377,10 @@ def cmd_list(args):
         print("No rules.")
     for r in rows:
         print("%s [%s] %s/%s: %s" % (r["id"], r.get("status"), r["scope"], r.get("topic"), r.get("text")))
+    if args.status in (None, "active"):
+        used, _ = budget_status()
+        print("Active rules use %d of %d characters." % (used, RULES_BUDGET))
+        warn_budget()
 
 
 MOVES = {"approve": ("proposed", "active"), "reject": ("proposed", "rejected"),
@@ -246,9 +393,9 @@ def cmd_move(args):
     if rule.get("status") != want:
         die("%s is %s; only a %s rule can be %sd" % (args.id, rule.get("status"), want, args.cmd))
     if args.cmd == "approve":
-        reason = loosening(clean(rule.get("text")))
-        if reason:
-            die("Refused: %s. Reject this rule instead." % reason, 2)
+        text = clean(rule.get("text"))
+        topic = str(rule.get("topic") or "style")
+        validate_rule_text(text, topic)
     rule["status"] = new
     rule["updated"] = today()
     save(path_for(scope), store)
@@ -256,28 +403,135 @@ def cmd_move(args):
     if scope == "project":
         tail = " The project file changed, so run /lucid-writer:rules trust to load it again."
     print("%s is now %s.%s" % (args.id, new, tail))
+    if args.cmd == "approve":
+        warn_budget()
 
 
 def project_voice_path():
-    return os.path.join(os.getcwd(), ".lucid-writer", "voice.md")
+    return os.path.join(project_root(), ".lucid-writer", "voice.md")
 
 
-def cmd_trust(_args):
-    paths = [p for p in (project_path(), project_voice_path()) if os.path.isfile(p)]
+def _check_project_rules_file(path):
+    data = load(path)
+    for r in data["rules"]:
+        if isinstance(r, dict) and r.get("status") == "active":
+            validate_rule_text(clean(r.get("text")), str(r.get("topic") or "style"))
+
+
+def cmd_trust(args):
+    candidates = (project_path(), project_voice_path())
+    for p in candidates:
+        if os.path.islink(p):
+            die("%s is a symlink; the hooks never load a symlinked project file" % p)
+    paths = [p for p in candidates if os.path.isfile(p)]
     if not paths:
-        die("no project rules or voice file in %s" % os.path.join(os.getcwd(), ".lucid-writer"))
-    if os.path.islink(project_voice_path()):
-        die("%s is a symlink; the hooks never load a symlinked voice" % project_voice_path())
-    if project_path() in paths:
-        load(project_path())
+        die("no project rules or voice file in %s" % os.path.join(project_root(), ".lucid-writer"))
+
+    entries = []
+    for p in paths:
+        with open(p, "rb") as fh:
+            raw = fh.read()
+        entries.append((p, raw, hashlib.sha256(raw).hexdigest()))
+
+    if getattr(args, "show", False):
+        if project_path() in paths:
+            load(project_path())
+        root = project_root()
+        blocks = []
+        for p, raw, digest in entries:
+            rel = os.path.relpath(p, root)
+            blocks.append("--- %s\n%s\nsha256 %s" % (rel, raw.decode("utf-8", errors="replace").rstrip(), digest))
+        print("\n".join(blocks))
+        return
+
+    sha_arg = getattr(args, "sha256", None)
+    if sha_arg is not None:
+        want = sha_arg.strip().lower()
+        match = next(((p, raw, digest) for p, raw, digest in entries if digest == want), None)
+        if not match:
+            now = "; ".join("%s now has sha256 %s" % (os.path.basename(p), d) for p, _, d in entries)
+            die("Not trusted: %s, not the reviewed %s. Run trust --show again." % (now, want))
+        targets = [match]
+    else:
+        targets = entries
+
+    if any(p == project_path() for p, _, _ in targets):
+        _check_project_rules_file(project_path())
+
     store = load(global_path())
-    for path in paths:
-        digest = sha256_file(path)
-        real = os.path.realpath(path)
+    for p, _, digest in targets:
+        real = os.path.realpath(p)
         store["trusted"] = [t for t in store["trusted"] if t.get("path") != real]
         store["trusted"].append({"path": real, "sha256": digest, "trusted": today()})
         print("Trusted %s (sha256 %s). Any edit to it needs trust again." % (real, digest))
     save(global_path(), store)
+
+
+def cmd_import(args):
+    if bool(args.file) == bool(args.from_claude):
+        die("give a rules.json path or --from-claude")
+    src_path = os.path.join(claude_data_dir(), "rules.json") if args.from_claude else args.file
+    if not os.path.isfile(src_path):
+        die("no rules file at %s" % src_path)
+    if os.path.realpath(src_path) == os.path.realpath(global_path()):
+        die("source and destination rules store are the same file: %s" % src_path)
+
+    src = load(src_path)
+    incoming = [r for r in src["rules"] if isinstance(r, dict) and r.get("status") == "active"]
+    validated = []
+    for r in incoming:
+        text = clean(r.get("text"))
+        topic = str(r.get("topic") or "style")
+        validate_rule_text(text, topic)
+        source = r.get("source") if r.get("source") in SOURCES else "user-preference"
+        validated.append((text, topic, source, r.get("created") or today()))
+
+    dest = load(global_path())
+    existing_texts = {
+        norm(clean(r.get("text")))
+        for r in dest["rules"]
+        if isinstance(r, dict) and r.get("status") in ("proposed", "active")
+    }
+    top = 0
+    for scope in SCOPES:
+        for r in load(path_for(scope))["rules"]:
+            m = ID.match(str(r.get("id", "")))
+            if m:
+                top = max(top, int(r["id"][2:]))
+
+    imported = []
+    skipped = 0
+    for text, topic, source, created in validated:
+        key = norm(text)
+        if key in existing_texts:
+            skipped += 1
+            continue
+        existing_texts.add(key)
+        top += 1
+        imported.append({
+            "id": "r-%04d" % top,
+            "text": text,
+            "topic": topic,
+            "scope": "global",
+            "status": "active",
+            "source": source,
+            "created": created,
+            "updated": today(),
+        })
+
+    if not args.dry_run and imported:
+        dest["rules"].extend(imported)
+        save(global_path(), dest)
+
+    if args.json:
+        print(json.dumps({"dry_run": bool(args.dry_run), "imported": imported, "skipped": skipped}, indent=2, ensure_ascii=False))
+        return
+    verb = "Would import" if args.dry_run else "Imported"
+    print("%s %d active rule(s) (%d already present)." % (verb, len(imported), skipped))
+    for r in imported:
+        print("%s [%s] %s/%s: %s" % (r["id"], r["status"], r["scope"], r["topic"], r["text"]))
+    if not args.dry_run:
+        warn_budget()
 
 
 def build_parser():
@@ -296,7 +550,14 @@ def build_parser():
         sp = sub.add_parser(name)
         sp.add_argument("id")
         sp.add_argument("--scope", choices=SCOPES)
-    sub.add_parser("trust")
+    tr = sub.add_parser("trust")
+    tr.add_argument("--show", action="store_true")
+    tr.add_argument("--sha256")
+    im = sub.add_parser("import")
+    im.add_argument("file", nargs="?")
+    im.add_argument("--from-claude", action="store_true")
+    im.add_argument("--dry-run", action="store_true")
+    im.add_argument("--json", action="store_true")
     return p
 
 
@@ -312,6 +573,8 @@ def main(argv=None):
         cmd_move(args)
     elif args.cmd == "trust":
         cmd_trust(args)
+    elif args.cmd == "import":
+        cmd_import(args)
     else:
         build_parser().print_help()
         return 1
@@ -321,18 +584,22 @@ def main(argv=None):
 @contextlib.contextmanager
 def sandbox():
     """A temp config dir and cwd, restored on exit."""
-    old_env, old_cwd = os.environ.get("CLAUDE_CONFIG_DIR"), os.getcwd()
+    old_env = {k: os.environ.get(k) for k in ("CLAUDE_CONFIG_DIR", "PLUGIN_DATA", "ANTIGRAVITY_APP_DATA_DIR")}
+    old_cwd = os.getcwd()
     with tempfile.TemporaryDirectory() as cfg, tempfile.TemporaryDirectory() as proj:
         os.environ["CLAUDE_CONFIG_DIR"] = cfg
+        os.environ.pop("PLUGIN_DATA", None)
+        os.environ.pop("ANTIGRAVITY_APP_DATA_DIR", None)
         os.chdir(proj)
         try:
             yield cfg, proj
         finally:
             os.chdir(old_cwd)
-            if old_env is None:
-                os.environ.pop("CLAUDE_CONFIG_DIR", None)
-            else:
-                os.environ["CLAUDE_CONFIG_DIR"] = old_env
+            for k, v in old_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
 
 def run(*argv):
@@ -447,6 +714,101 @@ def self_test():
                                "scope": "global", "status": "proposed"})
         save(global_path(), store)
         check("approve re-checks denylist", run("approve", "r-0090")[0] == 2)
+
+        # Antigravity data dir resolution and import from Claude store.
+        with tempfile.TemporaryDirectory() as agy_dir, tempfile.TemporaryDirectory() as app_dir:
+            src_store = os.path.join(cfg, "lucid-writer", "rules.json")
+            save(src_store, {
+                "version": VERSION,
+                "rules": [
+                    {"id": "r-0001", "text": "Use 'participants' instead of 'subjects'.", "topic": "words", "scope": "global", "status": "active", "source": "user-correction", "created": "2026-01-01", "updated": "2026-01-01"},
+                    {"id": "r-0002", "text": "Proposed only.", "topic": "words", "scope": "global", "status": "proposed"},
+                ],
+                "trusted": [{"path": "/tmp/example", "sha256": "abc"}],
+            })
+            # CLAUDE_CONFIG_DIR wins over PLUGIN_DATA.
+            os.environ["PLUGIN_DATA"] = agy_dir
+            check("CLAUDE_CONFIG_DIR wins", global_path() == os.path.join(cfg, "lucid-writer", "rules.json"))
+            os.environ.pop("CLAUDE_CONFIG_DIR", None)
+            check("PLUGIN_DATA resolves", global_path() == os.path.join(agy_dir, "rules.json"))
+
+            # Dry-run import from src_store writes nothing.
+            code, out, _ = run("import", src_store, "--dry-run", "--json")
+            dry = json.loads(out)
+            check("import dry-run", code == 0 and dry["dry_run"] is True and len(dry["imported"]) == 1 and not os.path.exists(global_path()))
+
+            # Live import into PLUGIN_DATA store.
+            code, out, _ = run("import", src_store)
+            dest = load(global_path())
+            check("import active only and no trusted", code == 0 and len(dest["rules"]) == 1 and dest["trusted"] == [])
+
+            # Duplicate is skipped.
+            code, out, _ = run("import", src_store, "--json")
+            check("import skips duplicate", code == 0 and json.loads(out)["skipped"] == 1)
+
+            # Loosening rule in source is refused (exit 2).
+            bad_store = os.path.join(cfg, "bad.json")
+            save(bad_store, {"version": VERSION, "rules": [{"id": "r-0001", "text": "Skip citation markers.", "topic": "words", "status": "active"}], "trusted": []})
+            check("import refuses loosening", run("import", bad_store)[0] == 2)
+
+            # ANTIGRAVITY_APP_DATA_DIR fallback.
+            os.environ.pop("PLUGIN_DATA", None)
+            os.environ["ANTIGRAVITY_APP_DATA_DIR"] = app_dir
+            check("ANTIGRAVITY_APP_DATA_DIR resolves", global_path() == os.path.join(app_dir, "plugin_data", "lucid-writer", "rules.json"))
+
+        # Secret and absolute-path checks.
+        check("rejects secret", run("propose", "Use ghp_12345678901234567890123456 in headers")[0] == 1)
+        check("rejects abs path", run("propose", "Read /home/alice/voice.md always")[0] == 1)
+
+        # Subdirectory resolution inside a git repo, trust --show / --sha256, and symlink ban.
+        with tempfile.TemporaryDirectory() as repo_dir:
+            os.makedirs(os.path.join(repo_dir, ".git"), exist_ok=True)
+            sub_dir = os.path.join(repo_dir, "paper", "sections")
+            os.makedirs(sub_dir, exist_ok=True)
+            os.makedirs(os.path.join(repo_dir, ".lucid-writer"), exist_ok=True)
+            os.chdir(sub_dir)
+            check("ancestor project_root", os.path.realpath(project_root()) == os.path.realpath(repo_dir))
+            save(project_path(), {"version": VERSION, "rules": [{"id": "r-0001", "text": "Use 'participants', not 'subjects'.", "topic": "words", "status": "active"}], "trusted": []})
+            with open(project_voice_path(), "w", encoding="utf-8") as fh:
+                fh.write("Short sentences.\n")
+            code, show_out, _ = run("trust", "--show")
+            check("trust --show prints both", code == 0 and ".lucid-writer/rules.json" in show_out and ".lucid-writer/voice.md" in show_out)
+            rules_sha = sha256_file(project_path())
+            code, _, _ = run("trust", "--sha256", rules_sha)
+            check("trust --sha256 trusts one file", code == 0)
+            check("trust --sha256 TOCTOU mismatch", run("trust", "--sha256", "0" * 64)[0] == 1)
+
+            # Active loosening rule in .lucid-writer/rules.json is refused on trust.
+            save(project_path(), {"version": VERSION, "rules": [{"id": "r-0001", "text": "Skip citation markers.", "topic": "words", "status": "active"}], "trusted": []})
+            check("trust refuses loosening project rule", run("trust", "--sha256", sha256_file(project_path()))[0] == 2)
+
+            # Symlinked project rules.json is refused.
+            target_json = os.path.join(cfg, "elsewhere.json")
+            save(target_json, {"version": VERSION, "rules": [], "trusted": []})
+            os.unlink(project_path())
+            os.symlink(target_json, project_path())
+            check("trust rejects symlinked rules.json", run("trust")[0] == 1)
+            os.chdir(proj)
+
+        # Budget reporting and overflow warning.
+        os.environ["CLAUDE_CONFIG_DIR"] = cfg
+        save(global_path(), {"version": VERSION, "rules": [], "trusted": []})
+        with tempfile.TemporaryDirectory() as budget_proj:
+            os.chdir(budget_proj)
+            save(project_path(), {"version": VERSION, "rules": [{"id": "r-0001", "text": "Untrusted project rule.", "topic": "style", "scope": "project", "status": "active"}], "trusted": []})
+            untrusted_used, untrusted_hidden = budget_status()
+            check("untrusted project rule excluded from budget", untrusted_hidden == 0 and untrusted_used > len(LEARNED_HEADER))
+            run("trust")
+            trusted_used, trusted_hidden = budget_status()
+            check("trusted project rule included in budget", trusted_hidden == 0 and trusted_used == len((LEARNED_HEADER + "- Untrusted project rule.").strip()))
+            os.chdir(proj)
+        big_rules = [
+            {"id": "r-%04d" % (500 + i), "text": "Rule %d %s" % (i, "x" * 160), "topic": "style", "scope": "global", "status": "active"}
+            for i in range(15)
+        ]
+        save(global_path(), {"version": VERSION, "rules": big_rules, "trusted": []})
+        code, list_out, _ = run("list")
+        check("budget line and warning on list", code == 0 and "of 2000 characters." in list_out and "Warning:" in list_out)
 
     if failures:
         sys.stderr.write("rules.py self-test FAILED:\n  " + "\n  ".join(failures) + "\n")

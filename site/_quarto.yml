@@ -21,7 +21,7 @@ website:
       - icon: github
         href: https://github.com/mdmanurung/lucid-writer
   page-footer:
-    center: "lucid-writer, an Agent Skill for Claude Code and Codex by mdmanurung · MIT"
+    center: "lucid-writer, an Agent Skill for Claude Code, Antigravity and Codex by mdmanurung · MIT"
 
 format:
   html:

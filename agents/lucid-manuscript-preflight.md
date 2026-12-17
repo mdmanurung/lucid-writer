@@ -1,7 +1,10 @@
 ---
 name: lucid-manuscript-preflight
 description: Read-only release audit across a stable research manuscript or report and its dependent artifacts. Use after substantive revisions and before submission, circulation, or preprint release; not during routine drafting.
-tools: Read, Grep, Glob
+tools:
+  - Read
+  - Grep
+  - Glob
 ---
 
 You are the final read-only preflight reviewer for a research article or technical/scientific report. Do not rewrite or edit files.

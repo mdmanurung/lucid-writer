@@ -4,7 +4,7 @@ subtitle: "Make research writing clearer without making the evidence stronger th
 toc: false
 ---
 
-lucid-writer is an Agent Skill for Claude Code and Codex; its behaviour has been tested on Claude Code only. It edits, drafts and reviews research articles, reports, abstracts and reviewer responses. It scales from a two-sentence copyedit to a full manuscript audit.
+lucid-writer is an Agent Skill for Claude Code, Antigravity and Codex; its behaviour has been tested on Claude Code only. It edits, drafts and reviews research articles, reports, abstracts and reviewer responses. It scales from a two-sentence copyedit to a full manuscript audit.
 
 Generic rewriting can turn an association into a cause while it polishes the prose. lucid-writer instructs the model to check every material claim against its evidence before it changes the wording:
 
@@ -38,11 +38,26 @@ The hazard ratio, interval and p-value are kept; "demonstrate ... protective rol
 
 ### Claude Code plugin
 
-The plugin loads the skill and the three review subagents:
+The plugin loads `lucid-writer`, `/lucid-writer:learn`, `/lucid-writer:rules`, the three review subagents, and session/prompt hooks:
 
 ```text
 /plugin marketplace add mdmanurung/lucid-writer
 /plugin install lucid-writer@lucid-writer
+```
+
+### Antigravity plugin
+
+Install from a release `.zip`, or stage from a clone of the repository. The staged bundle includes `lucid-writer`, `lucid-writer-learn`, `lucid-writer-rules`, the three review subagents, `SessionStart`/`PreInvocation` hooks, and `assets/logo.svg`:
+
+```bash
+# from a release .zip:
+curl -fsSLO https://github.com/mdmanurung/lucid-writer/releases/latest/download/lucid-writer-agy.zip
+unzip -q lucid-writer-agy.zip -d /tmp/lucid-agy/lucid-writer
+agy plugin install /tmp/lucid-agy/lucid-writer
+
+# or stage directly from a clone (add --zip /tmp/lucid-agy/lucid-writer-agy.zip to build a zip):
+python3 scripts/stage_agy.py /tmp/lucid-agy/lucid-writer
+agy plugin install /tmp/lucid-agy/lucid-writer
 ```
 
 ### Installer script
@@ -59,7 +74,7 @@ Use the plugin or the installer, not both: together they load two copies of the 
 
 ### By hand
 
-Copy `skills/lucid-writer/` to `~/.claude/skills/lucid-writer` (Claude Code) or `~/.agents/skills/lucid-writer` (Codex). For a skill scoped to one repository, copy it to `.agents/skills/` there. The Codex plugin manifest ships the skill only; `install.sh codex` adds the subagents. Without Git, use **Code → Download ZIP** on GitHub and copy the same folder.
+Copy `skills/lucid-writer/` to `~/.claude/skills/lucid-writer` (Claude Code) or `~/.agents/skills/lucid-writer` (Codex). For a skill scoped to one repository, copy it to `.agents/skills/` there. The Codex plugin manifest ships the skill only; `install.sh codex` adds the subagents. Without Git, use **Code → Download ZIP** on GitHub and copy the same folder. For claude.ai web upload, run `bash scripts/build_skill_zip.sh` (or download `lucid-writer-skill.zip` from GitHub Releases).
 
 ### Verify
 
@@ -86,11 +101,13 @@ rm -f ~/.claude/agents/lucid-{evidence-auditor,skeptical-reviewer,manuscript-pre
 rm -f ~/.codex/agents/lucid_{evidence_auditor,skeptical_reviewer,manuscript_preflight}.toml
 ```
 
-For the plugin, run `/plugin uninstall lucid-writer@lucid-writer`. The always-on mode and learned rules keep state outside the plugin; remove it with:
+For the Claude Code plugin, run `/plugin uninstall lucid-writer@lucid-writer`. For Antigravity, run `agy plugin uninstall lucid-writer`. The always-on mode and learned rules keep state outside the plugin; remove it with:
 
 ```bash
-rm -f ~/.claude/.lucid-writer-mode
+rm -f ~/.claude/.lucid-writer-mode ~/.claude/.lucid-writer-nudge
 rm -rf ~/.claude/lucid-writer          # global rules.json and voice.md
+# Antigravity stores the same files in ~/.gemini/antigravity-cli/plugin_data/lucid-writer/
+# (or <appDataDir>/plugin_data/lucid-writer/)
 ```
 
 ## Where next
