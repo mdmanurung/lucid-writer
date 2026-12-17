@@ -26,12 +26,18 @@ jobs:
       - run: python skills/lucid-writer/scripts/voice_profile.py --self-test
       - run: python bench/gate/gate.py --self-test
       - run: python scripts/validate_repo.py
+      - run: python scripts/stage_agy.py --self-test
       - run: python skills/lucid-writer/scripts/lint.py --self-test
       - run: python skills/lucid-writer/scripts/validate_ledger.py skills/lucid-writer/assets/claim-evidence-ledger.csv
       - run: python skills/lucid-writer/scripts/validate_ledger.py --self-test
       - run: python skills/lucid-writer/scripts/qualifier_check.py --self-test
+      - run: python skills/lucid-writer/scripts/init_project.py --self-test
+      - run: python bench/prose/make_forced.py --self-test
+      - run: python evals/run_cases.py --self-test
       - run: bash -n scripts/install.sh
       - run: bash scripts/build_skill_zip.sh
+      - if: matrix.python-version == '3.12'
+        run: pwsh -NoProfile -Command "[void][System.Management.Automation.Language.Parser]::ParseFile('scripts/install.ps1', [ref]\$null, [ref]\$errs); if (\$errs) { Write-Error (\$errs | Out-String); exit 1 }"
 
   # Packaging and benchmark-input gates. Both are free and both fail loudly on a change that
   # would otherwise be discovered only after spending money: a broken wheel means `acumen`

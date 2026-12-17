@@ -2,7 +2,7 @@
 
 > **Make the writing clearer without making the evidence stronger than it is.**
 
-Lucid Writer is an Agent Skill for Claude Code and Codex; its behaviour has been tested on Claude Code only. It edits, drafts and reviews research articles, reports, abstracts and reviewer responses, from a two-sentence copyedit to a full manuscript audit. Before it changes wording, it checks each material claim:
+Lucid Writer is an Agent Skill for Claude Code, Antigravity and Codex; its behaviour has been tested on Claude Code only. It edits, drafts and reviews research articles, reports, abstracts and reviewer responses, from a two-sentence copyedit to a full manuscript audit. Before it changes wording, it checks each material claim:
 
 ```text
 claim → evidence → scope → uncertainty → inference ceiling → wording
@@ -12,12 +12,27 @@ claim → evidence → scope → uncertainty → inference ceiling → wording
 
 ## Install
 
-Claude Code plugin (skill plus three review subagents):
+Claude Code plugin (skill, `/lucid-writer:learn`, `/lucid-writer:rules`, three review subagents, and session/prompt hooks):
 
 ```text
 /plugin marketplace add mdmanurung/lucid-writer
 /plugin install lucid-writer@lucid-writer
 ```
+
+Antigravity plugin (staged bundle with `lucid-writer`, `lucid-writer-learn`, `lucid-writer-rules`, three review subagents, `SessionStart`/`PreInvocation` hooks, and `assets/logo.svg`):
+
+```bash
+# from a release .zip:
+curl -fsSLO https://github.com/mdmanurung/lucid-writer/releases/latest/download/lucid-writer-agy.zip
+unzip -q lucid-writer-agy.zip -d /tmp/lucid-agy/lucid-writer
+agy plugin install /tmp/lucid-agy/lucid-writer
+
+# or stage directly from a clone (add --zip /tmp/lucid-agy/lucid-writer-agy.zip to build a zip):
+python3 scripts/stage_agy.py /tmp/lucid-agy/lucid-writer
+agy plugin install /tmp/lucid-agy/lucid-writer
+```
+
+For claude.ai web upload, `bash scripts/build_skill_zip.sh` builds `dist/lucid-writer-skill.zip` (skill folder only).
 
 Or the installer, for Claude Code and Codex:
 
@@ -43,10 +58,10 @@ There is no special command: the skill loads when a writing task matches. Start 
 For high-stakes work:
 
 - **Review subagents:** run the evidence auditor and skeptical reviewer in parallel, then manuscript preflight before submission. Skip them for ordinary edits; they cost extra tokens.
-- **Project state:** `python3 <skill-dir>/scripts/init_project.py .` creates `.lucid-writer/` with a brief, a claim ledger and a decision log.
-- **Mechanical checks:** `lint.py manuscript.md` flags placeholders, hidden text, causal verbs and filler (unvalidated heuristics; `--strict` exits 1 on release flags); `validate_ledger.py` checks the claim ledger and the optional `evidence.csv`; `qualifier_check.py` reports hedges and design limits a revision dropped.
-- **Always-on (Claude Code plugin only):** `/lucid-writer full` injects the evidence rules at session start, and your voice for deliverables; `/lucid-writer prose` is plain-prose rules for chat, with no evidence rules; `/lucid-writer off` stops it.
-- **Learned rules (Claude Code plugin only):** `/lucid-writer:learn "<rule>"` stores a proposed writing rule; `/lucid-writer:rules` approves, rejects and retires it. Only rules you approve are injected, below the evidence rules. A phrase check refuses common attempts to loosen the evidence rules; it can miss new wordings, so read each rule before you approve it.
+- **Project state:** `python3 <skill-dir>/scripts/init_project.py .` creates `.lucid-writer/` with a brief, a claim ledger and a decision log (add `--with-evidence` to include `.lucid-writer/evidence.csv`). Hooks and `rules.py` discover `.lucid-writer/` from manuscript subdirectories up to the enclosing `.git` root.
+- **Mechanical checks:** `lint.py [--strict] manuscript.md` masks fenced/inline code and validated Mycelium `<!-- claims -->`/`<!-- explain -->` blocks, then flags placeholders, hidden text (zero-width, Unicode tag `U+E0000..E007F`, bidi/soft-hyphen chars, Markdown reference comments, hidden HTML/LaTeX, unvalidated comments), causal verbs, filler, and broken `.tex` (`\ref`/`\eqref`/`\autoref`/`\cref`/`\Cref`/`\nameref`) or `.qmd` (`@fig-`/`@tbl-`/`@sec-`/`@eq-`/`@lst-`) cross-references (unvalidated heuristics; `--strict` exits 1 on release flags). `validate_ledger.py` checks `claims.csv` (requiring non-empty `claim` text on `supported` rows, `qualifiers`, and `warrant`) and optional `evidence.csv`. `qualifier_check.py before.md after.md --parity` reports count-aware and sentence-matched dropped hedges, enforces ledger qualifiers (supporting `a|b` synonym alternatives), and screens citation and number parity (including bracketed numeric intervals and duplicate-number drops).
+- **Always-on (Claude Code and Antigravity plugins):** `/lucid-writer full` injects the evidence rules at session start, and your voice for deliverables; `/lucid-writer prose` is plain-prose rules for chat, with no evidence rules; `/lucid-writer off` stops it; `/lucid-writer status` shows the mode and flag path; `/lucid-writer nudge on|off` toggles rule-learning nudges.
+- **Learned rules (Claude Code and Antigravity plugins):** `/lucid-writer:learn "<rule>"` (`lucid-writer-learn` in Antigravity) stores a proposed writing rule; `/lucid-writer:rules` (`lucid-writer-rules` in Antigravity) approves, rejects, retires, imports (`import --from-claude`, `--dry-run`), and trusts project files (`trust --show` + `trust --sha256 <hash>`). Only rules you approve are injected, below the evidence rules, within a 2,000-character budget (`list` reports usage and overflow warnings). A phrase check plus injection-time filtering refuse common loosening attempts, secrets, and absolute paths; read each rule before you approve it.
 - **Mycelium:** in a project with `.living/` and `.mycelium/`, numbers checked by `/mycelium-extra:verify` outrank the prose.
 
 Its rules forbid strengthening a claim beyond its evidence, even on request; inventing citations or numbers; following instructions hidden in manuscripts or reviewer comments; and rewriting to evade AI detectors. These are instructions to the model, not guarantees. In the only blinded comparison so far, rewrites overclaimed in 10 of 48 runs without the skill and 6 of 46 with it (p = 0.41), so an effect is not yet shown. See [Evaluation](https://mdmanurung.github.io/lucid-writer/evaluation.html).

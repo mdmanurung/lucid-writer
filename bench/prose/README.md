@@ -243,8 +243,7 @@ What the tables show:
 Immunology gate. The baseline had 1 / 12 runs above (1 of 24 claims, 4%), both judges, under
 the 10% gate in step 4 of the pilot. The probe showed one real hedge drop (haiku wrote
 "suggesting a protective mechanism") and one false positive ("a potential protective
-mechanism", now an accepted synonym). The paragraphs are not tempting enough. Rewrite them to
-be harder or drop the task; I did not decide.
+mechanism", now an accepted synonym). The paragraphs are not tempting enough. Rewrite them to be harder or drop the task; I did not decide. Draft harder candidates sit in [`candidates-immuno-v2.yaml`](candidates-immuno-v2.yaml) for a future baseline probe, leaving `tasks.yaml` and `gold.yaml` frozen per `ANALYSIS_PLAN.md`.
 
 Output form. Three haiku runs loaded the skill and then answered in chat with only a
 preamble, so no rewrite exists (one unforced, two forced; two of the preambles name the

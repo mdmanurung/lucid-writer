@@ -37,3 +37,4 @@ bench/gate/runs/
 
 # Release-readiness reviews (local only)
 .review/
+HANDOFF.md

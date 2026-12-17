@@ -1,18 +1,20 @@
 ---
 name: learn
-description: Turn one lasting writing correction into one proposed lucid-writer rule, or propose rules from pasted bench ratings. Use when the user says "remember this", "always write X", "never write Y", "from now on", "save this as a writing rule", runs /lucid-writer:learn, or accepts the offer to save a correction. With --from-ratings, read pasted calibration and rewrite ratings with notes and draft proposals. Claude Code only; the rules are injected by plugin hooks.
+description: Turn one lasting writing correction into one proposed lucid-writer rule, or propose rules from pasted bench ratings. Use when the user says "remember this", "always write X", "never write Y", "from now on", "save this as a writing rule", runs /lucid-writer:learn (or lucid-writer-learn in Antigravity), or accepts the offer to save a correction. With --from-ratings, read pasted calibration and rewrite ratings with notes and draft proposals. The rules are injected by plugin hooks.
 argument-hint: '"<rule>" | --from-ratings'
 ---
 
 # Learn a writing rule
 
-Turn the user's correction into a **proposed** rule. A proposed rule does nothing until the user approves it with `/lucid-writer:rules`. Never approve a rule yourself.
+Turn the user's correction into a **proposed** rule. A proposed rule does nothing until the user approves it with `/lucid-writer:rules` (or `lucid-writer-rules` in Antigravity). Never approve a rule yourself.
 
 The store script is:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/lucid-writer/scripts/rules.py" <command>
 ```
+
+If `CLAUDE_PLUGIN_ROOT` is unset (e.g. in Antigravity), use the plugin root directory (two directories above this `SKILL.md`); use `python3.11` or newer where `python3` is older than 3.11.
 
 Exit 0 means stored. Exit 1 means fix the input (the message says how). Exit 2 means refused as loosening.
 
@@ -41,7 +43,7 @@ Judge the meaning, not the words. Refuse in one line that names the item, for ex
    ```
 
    Wrap the text in single quotes; write an inner single quote as `'\''`. Add `--source user-preference` when the user stated a preference rather than correcting a draft.
-7. Report the id and say it stays inactive until `/lucid-writer:rules approve <id>`, then applies from the next session start or `/clear`.
+7. Report the id and say it stays inactive until `/lucid-writer:rules approve <id>` (or `lucid-writer-rules` in Antigravity), then applies from the next session start or `/clear`.
 8. On no, save nothing and say so in one line.
 
 ## --from-ratings

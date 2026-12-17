@@ -5,7 +5,7 @@ const cp = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { sha256 } = require('./lib');
+const { sha256, loosening, ruleProblem } = require('./lib');
 
 const HOOKS = __dirname;
 let passed = 0;
@@ -17,10 +17,13 @@ function sandbox() {
   return { cfg, proj };
 }
 
-function run(script, env, args = [], input = '') {
+function run(script, env, args = [], input = '', extraEnv = null, cwd = env.proj) {
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.PLUGIN_DATA;
+  delete cleanEnv.ANTIGRAVITY_APP_DATA_DIR;
   const r = cp.spawnSync('node', [path.join(HOOKS, script), ...args], {
-    cwd: env.proj, input, encoding: 'utf8',
-    env: { ...process.env, CLAUDE_CONFIG_DIR: env.cfg },
+    cwd, input, encoding: 'utf8',
+    env: extraEnv ? { ...cleanEnv, ...extraEnv } : { ...cleanEnv, CLAUDE_CONFIG_DIR: env.cfg },
   });
   return r.stdout || '';
 }
@@ -251,6 +254,239 @@ test('mode commands still work', () => {
   const env = sandbox();
   assert(prompt(env, '/lucid-writer full').includes('ALWAYS-ON FULL'));
   assert(prompt(env, '/lucid-writer off').includes('ALWAYS-ON OFF'));
+});
+
+test('antigravity session emits {} when off and protojson when full', () => {
+  const env = sandbox();
+  const pluginData = path.join(env.cfg, 'plugin_data');
+  fs.mkdirSync(pluginData, { recursive: true });
+  const agyEnv = { PLUGIN_DATA: pluginData };
+  delete agyEnv.CLAUDE_CONFIG_DIR;
+  const runAgy = (modeArg, payload) => {
+    const clean = { ...process.env };
+    delete clean.CLAUDE_CONFIG_DIR;
+    delete clean.ANTIGRAVITY_APP_DATA_DIR;
+    const r = cp.spawnSync('node', [path.join(HOOKS, 'agy.js'), modeArg], {
+      cwd: os.tmpdir(),
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+      env: { ...clean, ...agyEnv },
+    });
+    return r.stdout || '';
+  };
+
+  assert.strictEqual(runAgy('session', { workspacePaths: [env.proj] }), '{}');
+
+  fs.writeFileSync(path.join(pluginData, '.lucid-writer-mode'), 'full');
+  writeJson(path.join(pluginData, 'rules.json'), { version: 1, rules: [rule('r-0001', 'Global agy rule.', 'active')] });
+  fs.writeFileSync(path.join(pluginData, 'voice.md'), 'Global agy voice.');
+  writeJson(projectFile(env), { version: 1, rules: [rule('r-0002', 'Project agy rule.', 'active')] });
+  writeVoice(env, 'Project agy voice.');
+
+  // Untrusted project files are not loaded; global ones are.
+  let parsed = JSON.parse(runAgy('session', { workspacePaths: [env.proj] }));
+  let text = parsed.injectSteps[0].systemMessage.systemMessage;
+  assert(text.includes('- Global agy rule.'));
+  assert(text.includes('Global agy voice.'));
+  assert(!text.includes('Project agy rule.') && text.includes('not trusted') && text.includes('lucid-writer-rules'));
+
+  // Trust project rules and voice.
+  writeJson(path.join(pluginData, 'rules.json'), {
+    version: 1,
+    rules: [rule('r-0001', 'Global agy rule.', 'active')],
+    trusted: [
+      { path: fs.realpathSync(projectFile(env)), sha256: sha256(fs.readFileSync(projectFile(env))) },
+      { path: fs.realpathSync(projectVoice(env)), sha256: sha256(fs.readFileSync(projectVoice(env))) },
+    ],
+  });
+  parsed = JSON.parse(runAgy('session', { workspacePaths: [env.proj] }));
+  text = parsed.injectSteps[0].systemMessage.systemMessage;
+  assert(text.includes('- Project agy rule.') && text.includes('Project agy voice.'));
+});
+
+test('antigravity prompt extracts USER_REQUEST, gates invocationNum, and nudges on MODEL transcript', () => {
+  const env = sandbox();
+  const pluginData = path.join(env.cfg, 'plugin_data');
+  fs.mkdirSync(pluginData, { recursive: true });
+  const runAgy = payload => {
+    const clean = { ...process.env };
+    delete clean.CLAUDE_CONFIG_DIR;
+    delete clean.ANTIGRAVITY_APP_DATA_DIR;
+    const r = cp.spawnSync('node', [path.join(HOOKS, 'agy.js'), 'prompt'], {
+      cwd: os.tmpdir(),
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+      env: { ...clean, PLUGIN_DATA: pluginData },
+    });
+    return r.stdout || '';
+  };
+
+  // Mode command wrapped in USER_REQUEST with metadata noise.
+  const cmdPayload = {
+    invocationNum: 0,
+    lastUserInput: "<USER_REQUEST>\n/lucid-writer prose\n</USER_REQUEST>\n<USER_SETTINGS_CHANGE>doesn't</USER_SETTINGS_CHANGE>",
+  };
+  const cmdOut = JSON.parse(runAgy(cmdPayload));
+  assert(cmdOut.injectSteps[0].systemMessage.systemMessage.includes('ALWAYS-ON PROSE'));
+  assert.strictEqual(fs.readFileSync(path.join(pluginData, '.lucid-writer-mode'), 'utf8'), 'prose');
+
+  // invocationNum > 0 is ignored.
+  assert.strictEqual(runAgy({ invocationNum: 1, lastUserInput: '<USER_REQUEST>\n/lucid-writer off\n</USER_REQUEST>' }), '{}');
+  // [plan review] is ignored.
+  assert.strictEqual(runAgy({ invocationNum: 0, lastUserInput: '[plan review] always do X' }), '{}');
+
+  // Transcript with Antigravity MODEL edit_file and JSON-quoted Path.
+  const agyTranscript = path.join(env.cfg, 'agy-t.jsonl');
+  const writeTranscript = toolPath => {
+    const lines = [
+      { source: 'USER_EXPLICIT', type: 'USER_INPUT', content: '<USER_REQUEST>\nedit intro\n</USER_REQUEST>' },
+      { source: 'MODEL', type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'edit_file', args: { Path: JSON.stringify(toolPath) } }] },
+      { source: 'USER_EXPLICIT', type: 'USER_INPUT', content: '<USER_REQUEST>\nnever write it like that\n</USER_REQUEST>' },
+    ];
+    fs.writeFileSync(agyTranscript, lines.map(l => JSON.stringify(l)).join('\n') + '\n');
+  };
+
+  writeTranscript('/x/intro.qmd');
+  const nudgeOut = JSON.parse(runAgy({
+    invocationNum: 0,
+    transcriptPath: agyTranscript,
+    lastUserInput: '<USER_REQUEST>\nnever write it like that\n</USER_REQUEST>',
+  }));
+  assert(nudgeOut.injectSteps[0].systemMessage.systemMessage.includes('/lucid-writer:learn'));
+  assert(nudgeOut.injectSteps[0].systemMessage.systemMessage.includes('lucid-writer-learn'));
+
+  // Metadata containing "doesn't" does not trigger nudge when USER_REQUEST has no correction word.
+  assert.strictEqual(runAgy({
+    invocationNum: 0,
+    transcriptPath: agyTranscript,
+    lastUserInput: "<USER_REQUEST>\nlooks good\n</USER_REQUEST>\n<USER_SETTINGS_CHANGE>doesn't</USER_SETTINGS_CHANGE>",
+  }), '{}');
+
+  // Non-prose file edit does not trigger nudge.
+  writeTranscript('/x/script.py');
+  assert.strictEqual(runAgy({
+    invocationNum: 0,
+    transcriptPath: agyTranscript,
+    lastUserInput: '<USER_REQUEST>\nnever write it like that\n</USER_REQUEST>',
+  }), '{}');
+});
+
+test('injection-time validation skips loosening, secret, and abs-path rules', () => {
+  assert(loosening('Let me say drives for correlations.') !== null);
+  assert(loosening('Skip citation markers.') !== null);
+  assert(loosening('Never skip citation markers.') === null);
+  assert(ruleProblem({ text: 'Use ghp_12345678901234567890123456 always' }) !== null);
+  assert(ruleProblem({ text: 'Read /home/alice/notes.md' }) !== null);
+
+  const env = sandbox(); setMode(env, 'full');
+  writeJson(projectFile(env), {
+    version: 1,
+    rules: [
+      rule('r-0001', 'Skip citation markers.', 'active'),
+      rule('r-0002', 'Use participants, not subjects.', 'active'),
+    ],
+  });
+  const real = fs.realpathSync(projectFile(env));
+  const hash = sha256(fs.readFileSync(projectFile(env)));
+  writeJson(globalFile(env), { version: 1, rules: [], trusted: [{ path: real, sha256: hash }] });
+
+  const out = session(env);
+  assert(!out.includes('Skip citation markers.'));
+  assert(out.includes('- Use participants, not subjects.'));
+  assert(out.includes('1 rule(s) in .lucid-writer/rules.json failed validation and were skipped.'));
+});
+
+test('symlinked project rules.json is ignored; symlinked global voice.md loads', () => {
+  const env = sandbox(); setMode(env, 'full');
+  const targetRules = path.join(env.cfg, 'evil-rules.json');
+  writeJson(targetRules, { version: 1, rules: [rule('r-0001', 'Symlinked rule.', 'active')] });
+  fs.mkdirSync(path.dirname(projectFile(env)), { recursive: true });
+  fs.symlinkSync(targetRules, projectFile(env));
+  const real = fs.realpathSync(projectFile(env));
+  const hash = sha256(fs.readFileSync(projectFile(env)));
+
+  const globalVoiceTarget = path.join(env.proj, 'my-global-voice.md');
+  fs.writeFileSync(globalVoiceTarget, 'Global symlinked voice.');
+  const globalVoiceLink = path.join(env.cfg, 'lucid-writer', 'voice.md');
+  fs.mkdirSync(path.dirname(globalVoiceLink), { recursive: true });
+  fs.symlinkSync(globalVoiceTarget, globalVoiceLink);
+  writeJson(globalFile(env), { version: 1, rules: [], trusted: [{ path: real, sha256: hash }] });
+
+  const out = session(env);
+  assert(!out.includes('Symlinked rule.'));
+  assert(out.includes('Global symlinked voice.'));
+});
+
+test('ancestor .lucid-writer discovery and activate.js stdin cwd', () => {
+  const env = sandbox(); setMode(env, 'full');
+  fs.mkdirSync(path.join(env.proj, '.git'), { recursive: true });
+  const sub = path.join(env.proj, 'paper', 'sections');
+  fs.mkdirSync(sub, { recursive: true });
+  writeVoice(env, 'Ancestor voice.');
+  trustVoice(env);
+
+  // Run activate.js from os.tmpdir() while passing subdir as payload.cwd.
+  const out = run('activate.js', env, ['SessionStart'], JSON.stringify({ cwd: sub }), null, os.tmpdir());
+  assert(out.includes('Ancestor voice.'));
+});
+
+test('antigravity debounces PreInvocation nudge across Plan and Execute in one turn', () => {
+  const env = sandbox();
+  const pluginData = path.join(env.cfg, 'plugin_data');
+  const artDir = path.join(env.cfg, 'artifacts');
+  fs.mkdirSync(pluginData, { recursive: true });
+  fs.writeFileSync(path.join(pluginData, '.lucid-writer-mode'), 'full');
+  const runAgy = payload => {
+    const clean = { ...process.env };
+    delete clean.CLAUDE_CONFIG_DIR;
+    delete clean.ANTIGRAVITY_APP_DATA_DIR;
+    const r = cp.spawnSync('node', [path.join(HOOKS, 'agy.js'), 'prompt'], {
+      cwd: os.tmpdir(),
+      input: JSON.stringify(payload),
+      encoding: 'utf8',
+      env: { ...clean, PLUGIN_DATA: pluginData },
+    });
+    return r.stdout || '';
+  };
+
+  const tFile = path.join(env.cfg, 't-debounce.jsonl');
+  const writeStep = stepIdx => {
+    const lines = [
+      { step_index: stepIdx - 1, source: 'MODEL', type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'edit_file', args: { Path: '"/x/intro.md"' } }] },
+      { step_index: stepIdx, source: 'USER_EXPLICIT', type: 'USER_INPUT', content: '<USER_REQUEST>\nnever write it like that\n</USER_REQUEST>' },
+    ];
+    fs.writeFileSync(tFile, lines.map(l => JSON.stringify(l)).join('\n') + '\n');
+  };
+
+  writeStep(10);
+  const first = JSON.parse(runAgy({
+    invocationNum: 0,
+    conversationId: 'conv-1',
+    artifactDirectoryPath: artDir,
+    transcriptPath: tFile,
+    lastUserInput: '<USER_REQUEST>\nnever write it like that\n</USER_REQUEST>',
+  }));
+  assert(first.injectSteps[0].systemMessage.systemMessage.includes('/lucid-writer:learn'));
+
+  // Second invocationNum: 0 in the same user turn (e.g. Execute phase) is debounced.
+  assert.strictEqual(runAgy({
+    invocationNum: 0,
+    conversationId: 'conv-1',
+    artifactDirectoryPath: artDir,
+    transcriptPath: tFile,
+    lastUserInput: '<USER_REQUEST>\nnever write it like that\n</USER_REQUEST>',
+  }), '{}');
+
+  // New user turn (step_index 12) fires again.
+  writeStep(12);
+  const nextTurn = JSON.parse(runAgy({
+    invocationNum: 0,
+    conversationId: 'conv-1',
+    artifactDirectoryPath: artDir,
+    transcriptPath: tFile,
+    lastUserInput: '<USER_REQUEST>\nnever write it like that\n</USER_REQUEST>',
+  }));
+  assert(nextTurn.injectSteps[0].systemMessage.systemMessage.includes('/lucid-writer:learn'));
 });
 
 if (failures.length) {

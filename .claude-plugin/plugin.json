@@ -2,5 +2,11 @@
   "name": "lucid-writer",
   "version": "1.0.0",
   "description": "Evidence-bounded research writing for articles, scientific and technical reports, revision, and manuscript review.",
+  "author": {
+    "name": "mdmanurung",
+    "url": "https://github.com/mdmanurung"
+  },
+  "homepage": "https://mdmanurung.github.io/lucid-writer/",
+  "repository": "https://github.com/mdmanurung/lucid-writer",
   "hooks": "./hooks/hooks.json"
 }

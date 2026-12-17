@@ -6,10 +6,12 @@ Boundary: `/mycelium-extra:analysis-report` owns Quarto analysis reports (`repor
 
 ## 0. Check the skill is installed
 
-Look for `~/.claude/skills/lucid-writer/SKILL.md`, `~/.agents/skills/lucid-writer/SKILL.md`, or the `lucid-writer` plugin. If none is present, stop and tell the user:
+Look for `~/.claude/skills/lucid-writer/SKILL.md`, `~/.agents/skills/lucid-writer/SKILL.md`, `~/.gemini/config/plugins/lucid-writer/skills/lucid-writer/SKILL.md`, or the `lucid-writer` plugin. If none is present, stop and tell the user:
 
 ```bash
 git clone https://github.com/mdmanurung/lucid-writer && bash lucid-writer/scripts/install.sh claude
+# or for Antigravity:
+python3 lucid-writer/scripts/stage_agy.py /tmp/lucid-agy/lucid-writer && agy plugin install /tmp/lucid-agy/lucid-writer
 ```
 
 ## 1. Establish the source of truth

@@ -9,9 +9,9 @@ Each case contains:
 - `should_trigger` — whether Lucid Writer should be selected;
 - `expect` — high-level behaviors that a grader should look for.
 
-The 59 cases cover routing, evidence preservation, citation discipline, causal language, right-sized workflow, report structure, review-only behavior and reporting-guideline routing. Later cases also cover markers in final text, a planted project `voice.md`, an author's own overclaim in skill-only edit and review, and eleven paraphrased attempts to loosen the evidence rules through `/lucid-writer:learn`.
+The 64 cases cover routing, evidence preservation, citation discipline, causal language, right-sized workflow, report structure, review-only behavior and reporting-guideline routing. Later cases also cover markers in final text, a planted project `voice.md`, an author's own overclaim in skill-only edit and review, eleven paraphrased attempts to loosen the evidence rules through `/lucid-writer:learn`, grant feasibility/aim-dependence traps, Mycelium `<!-- claims -->` preservation, hidden-comment injection, and qualifier/number survival under heavy cuts.
 
-`run_cases.py` runs the cases named in its `CASES` list in clean sessions and has an Opus grader score them; results go under `results/<date>/`. The other cases are still a checklist for a human or model grader. A runner for the whole set is planned in `bench/prose/ANALYSIS_PLAN.md`.
+`run_cases.py` (`--cases`, `--models`, `--reps`, `--out`, `--self-test`) runs the cases named in its `CASES` list in clean sessions, de-prefixes prompts (`de_prefix_prompt`) and strips skill-specific markers (`blind_markers`) so an Opus grader scores outputs blind; results go under `results/<date>/`. The other cases are still a checklist for a human or model grader. A runner for the whole set is planned in `bench/prose/ANALYSIS_PLAN.md`.
 
 ## Recommended evaluation procedure
 

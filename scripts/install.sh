@@ -51,7 +51,7 @@ install_claude() {
   if [[ "$MODE" != "--skill-only" ]]; then
     install_agent_files "$ROOT/agents" "${HOME}/.claude/agents" "*.md"
   fi
-  echo "Note: always-on mode, /lucid-writer:learn and /lucid-writer:rules come with the Claude Code plugin only."
+  echo "Note: always-on mode, /lucid-writer:learn and /lucid-writer:rules come with the Claude Code and Antigravity plugins."
 }
 
 python_hint() {

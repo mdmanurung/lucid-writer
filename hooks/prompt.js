@@ -3,7 +3,7 @@
 // Prompt text is never stored; only the mode and nudge flags are.
 const fs = require('fs');
 const path = require('path');
-const { readMode, setMode, flagPath, normalise, stateDir, writeOutput, readStdin } = require('./lib');
+const { readMode, setMode, flagPath, normalise, agyDataDir, stateDir, writeOutput, readStdin } = require('./lib');
 
 const COMMAND = /^[/@$]lucid-writer(?::lucid-writer)?\s+(on|prose|full|off|status)$/;
 const NUDGE_COMMAND = /^[/@$]lucid-writer(?::lucid-writer)?\s+nudge\s+(on|off)$/;
@@ -13,10 +13,16 @@ const CORRECTION = /\b(always|never|don['’]?t|do not|stop|prefer|instead of|fr
 // Part 2a: the previous assistant turn wrote or edited a prose file.
 const PROSE_EXT = new Set(['.md', '.tex', '.qmd', '.docx', '.txt']);
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const AGY_EDIT_TOOLS = new Set(['edit_file', 'write_file', 'replace_file_content', 'multi_replace_file_content']);
 // Part 2b: in full mode, the prompt names a rewrite or quotes a passage of 15+ characters.
 const REWRITE_REF = /\b(rewrite|rewrote|rewritten|rephras\w*|reword\w*|your (?:version|draft|edit|revision))\b|["“][^"”]{15,}["”]/i;
 const TAIL_BYTES = 256 * 1024;
-const NUDGE = 'If this is a lasting writing preference, offer /lucid-writer:learn once.';
+
+function nudgeText() {
+  return agyDataDir()
+    ? 'If this is a lasting writing preference, offer /lucid-writer:learn (lucid-writer-learn) once.'
+    : 'If this is a lasting writing preference, offer /lucid-writer:learn once.';
+}
 
 function nudgePath() {
   return path.join(stateDir(), '.lucid-writer-nudge');
@@ -53,8 +59,20 @@ function readTail(file) {
   }
 }
 
+function unquoteArg(val) {
+  if (typeof val !== 'string') return '';
+  const s = val.trim();
+  if (s.startsWith('"') && s.endsWith('"')) {
+    try { return JSON.parse(s); } catch (e) { return s.slice(1, -1); }
+  }
+  return s;
+}
+
 // A typed prompt, not a tool result and not injected skill text (isMeta).
 function isRealPrompt(entry) {
+  if (entry.type === 'USER_INPUT' || entry.source === 'USER_EXPLICIT') {
+    return typeof entry.content === 'string' && entry.content.length > 0 && !/^\s*\[plan review\]/.test(entry.content);
+  }
   if (entry.type !== 'user' || entry.isMeta || entry.isSidechain) return false;
   const content = entry.message && entry.message.content;
   if (typeof content === 'string') return true;
@@ -62,7 +80,18 @@ function isRealPrompt(entry) {
   return !content.some(b => b && b.type === 'tool_result') && content.some(b => b && b.type === 'text');
 }
 
+function isAssistantEntry(entry) {
+  return entry.type === 'assistant' || (entry.source === 'MODEL' && entry.type !== 'GENERIC');
+}
+
 function editsProse(entry) {
+  if (entry.source === 'MODEL' && Array.isArray(entry.tool_calls)) {
+    return entry.tool_calls.some(b => {
+      if (!b || !AGY_EDIT_TOOLS.has(b.name) || !b.args) return false;
+      const file = unquoteArg(b.args.Path ?? b.args.TargetFile ?? b.args.path ?? b.args.file_path);
+      return file && PROSE_EXT.has(path.extname(file).toLowerCase());
+    });
+  }
   const content = entry.type === 'assistant' && !entry.isSidechain && entry.message && entry.message.content;
   return Array.isArray(content) && content.some(b => {
     if (!b || b.type !== 'tool_use' || !EDIT_TOOLS.has(b.name)) return false;
@@ -82,7 +111,7 @@ function previousTurnEditedProse(transcriptPath) {
       let entry;
       try { entry = JSON.parse(lines[i]); } catch (e) { continue; } // cut first line, blanks
       if (!entry) continue;
-      if (entry.type === 'assistant') {
+      if (isAssistantEntry(entry)) {
         if (editsProse(entry)) return true;
         seenAssistant = true;
         continue;
@@ -95,20 +124,19 @@ function previousTurnEditedProse(transcriptPath) {
   }
 }
 
-function shouldNudge(payload, prompt, mode) {
+function shouldNudge(transcriptPath, prompt, mode) {
   if (mode === 'off' || !nudgeOn() || OWN_COMMAND.test(prompt) || !CORRECTION.test(prompt)) return false;
-  if (payload.transcript_path && previousTurnEditedProse(payload.transcript_path)) return true;
+  if (transcriptPath && previousTurnEditedProse(transcriptPath)) return true;
   return mode === 'full' && REWRITE_REF.test(prompt);
 }
 
-readStdin(payload => {
+function handlePrompt({ prompt: rawPrompt, transcriptPath = '' } = {}) {
   try {
-    const prompt = String(payload.prompt || '').trim();
+    const prompt = String(rawPrompt || '').trim();
     const nudge = prompt.toLowerCase().match(NUDGE_COMMAND);
     if (nudge) {
       setNudge(nudge[1]);
-      writeOutput('UserPromptSubmit', `LUCID-WRITER NUDGE ${nudgeOn() ? 'ON' : 'OFF'}. Report this line to the user and do nothing else.`);
-      process.exit(0);
+      return `LUCID-WRITER NUDGE ${nudgeOn() ? 'ON' : 'OFF'}. Report this line to the user and do nothing else.`;
     }
     const match = prompt.toLowerCase().match(COMMAND);
     if (match) {
@@ -117,8 +145,7 @@ readStdin(payload => {
         try {
           setMode(arg);
         } catch (e) {
-          writeOutput('UserPromptSubmit', `LUCID-WRITER: could not write ${flagPath()} (${e.code || e.message}); the mode is unchanged. Report this line to the user and do nothing else.`);
-          process.exit(0);
+          return `LUCID-WRITER: could not write ${flagPath()} (${e.code || e.message}); the mode is unchanged. Report this line to the user and do nothing else.`;
         }
       }
       const mode = readMode();
@@ -127,10 +154,24 @@ readStdin(payload => {
       const msg = mode === 'off'
         ? `LUCID-WRITER ALWAYS-ON OFF${when}. Turn on: /lucid-writer prose or /lucid-writer full.`
         : `LUCID-WRITER ALWAYS-ON ${mode.toUpperCase()}${when}. Flag: ${flagPath()}. Turn off: /lucid-writer off.`;
-      writeOutput('UserPromptSubmit', `${msg} Report this line to the user and do nothing else.`);
-    } else if (shouldNudge(payload, prompt, readMode())) {
-      writeOutput('UserPromptSubmit', NUDGE);
+      return `${msg} Report this line to the user and do nothing else.`;
+    }
+    if (shouldNudge(transcriptPath, prompt, readMode())) {
+      return nudgeText();
     }
   } catch (e) {}
-  process.exit(0);
-});
+  return '';
+}
+
+if (require.main === module) {
+  readStdin(payload => {
+    const out = handlePrompt({
+      prompt: payload.prompt,
+      transcriptPath: payload.transcript_path || payload.transcriptPath || '',
+    });
+    if (out) writeOutput('UserPromptSubmit', out);
+    process.exit(0);
+  });
+}
+
+module.exports = { handlePrompt, previousTurnEditedProse, nudgeOn, setNudge, nudgePath };

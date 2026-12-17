@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import re
 import subprocess
@@ -31,21 +32,50 @@ def _declared_version(path: Path) -> str:
                 return value
     fail(f"{path} does not assign __version__")
 
-def parse_frontmatter(text: str) -> dict[str, str]:
+def parse_frontmatter(text: str) -> dict[str, str | list[str]]:
     if not text.startswith("---\n"):
         fail("SKILL.md must start with YAML-like frontmatter")
     end = text.find("\n---\n", 4)
     if end == -1:
         fail("SKILL.md frontmatter is not closed")
-    body = text[4:end]
-    data = {}
-    for line in body.splitlines():
+    lines = text[4:end].splitlines()
+    data: dict[str, str | list[str]] = {}
+    i = 0
+    while i < len(lines):
+        line = lines[i]
         if not line.strip():
+            i += 1
             continue
         if ":" not in line:
             fail(f"Invalid frontmatter line: {line}")
-        key, value = line.split(":", 1)
-        data[key.strip()] = value.strip()
+        key, raw_val = line.split(":", 1)
+        key = key.strip()
+        val = raw_val.strip()
+        if not val:
+            items: list[str] = []
+            j = i + 1
+            while j < len(lines) and (not lines[j].strip() or lines[j].startswith((" ", "\t"))):
+                stripped = lines[j].strip()
+                if stripped.startswith("- "):
+                    items.append(stripped[2:].strip())
+                elif stripped:
+                    fail(f"Invalid frontmatter list item: {lines[j]}")
+                j += 1
+            data[key] = items if items else ""
+            i = j
+            continue
+        if val in (">-", ">", "|", "|-"):
+            chunks: list[str] = []
+            j = i + 1
+            while j < len(lines) and (not lines[j].strip() or lines[j].startswith((" ", "\t"))):
+                if lines[j].strip():
+                    chunks.append(lines[j].strip())
+                j += 1
+            data[key] = " ".join(chunks)
+            i = j
+            continue
+        data[key] = val
+        i += 1
     return data
 
 def main() -> int:
@@ -98,6 +128,17 @@ def main() -> int:
     if len(fm.get("description", "")) < 80:
         fail("SKILL.md description is too vague")
 
+    for sub_skill in ("learn", "rules"):
+        sub_fm = parse_frontmatter((ROOT / "skills" / sub_skill / "SKILL.md").read_text(encoding="utf-8"))
+        if sub_fm.get("name") != sub_skill:
+            fail(f"skills/{sub_skill}/SKILL.md name mismatch")
+        if not sub_fm.get("description"):
+            fail(f"skills/{sub_skill}/SKILL.md missing description")
+
+    for rel in ("hooks/agy.js", "scripts/stage_agy.py", "assets/logo.svg", ".github/workflows/release.yml"):
+        if not (ROOT / rel).is_file():
+            fail(f"missing Antigravity/release support file: {rel}")
+
     openai_meta = (SKILL.parent / "agents" / "openai.yaml").read_text(encoding="utf-8")
     if "allow_implicit_invocation: true" not in openai_meta:
         fail("OpenAI skill metadata should allow implicit invocation for everyday use")
@@ -114,12 +155,16 @@ def main() -> int:
     required_assets = [
         "project-brief.md", "extended-outline.md",
         "claim-evidence-ledger.csv", "decisions.md", "review-log.md", "voice-profile.md",
-        "reporting-preflight.csv",
+        "reporting-preflight.csv", "evidence.csv",
     ]
     asset_dir = SKILL.parent / "assets"
     for name in required_assets:
         if not (asset_dir / name).is_file():
             fail(f"missing asset: {name}")
+
+    evidence_header = (asset_dir / "evidence.csv").read_text(encoding="utf-8").splitlines()[0]
+    if evidence_header != "claim_id,evidence_id,locator,kind,verdict,notes":
+        fail("assets/evidence.csv header does not match references/evidence.md")
 
     preflight_header = (SKILL.parent / "assets" / "reporting-preflight.csv").read_text(encoding="utf-8").splitlines()[0]
     if preflight_header != "guideline,version,item_id,item,manuscript_location,status":
@@ -131,7 +176,11 @@ def main() -> int:
             fail(f"SKILL.md references missing file: {rel}")
 
     # Parse shipped Python scripts.
-    py_files = list((SKILL.parent / "scripts").glob("*.py")) + list((ROOT / "scripts").glob("*.py"))
+    py_files = (
+        list((SKILL.parent / "scripts").glob("*.py"))
+        + list((ROOT / "scripts").glob("*.py"))
+        + [ROOT / "evals" / "run_cases.py"]
+    )
     for path in py_files:
         ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
@@ -156,6 +205,9 @@ def main() -> int:
         fm_agent = parse_frontmatter(text)
         if not fm_agent.get("name") or not fm_agent.get("description"):
             fail(f"invalid Claude subagent frontmatter: {path.name}")
+        tools = fm_agent.get("tools")
+        if not isinstance(tools, list) or not tools:
+            fail(f"subagent tools must be a YAML sequence for Antigravity compatibility: {path.name}")
         if "do not edit" not in text.lower() and "do not rewrite" not in text.lower():
             fail(f"Claude review subagent should be explicitly non-editing: {path.name}")
 
@@ -274,6 +326,21 @@ def main() -> int:
                 if blob != (version_dir / rel).read_bytes():
                     fail(f"bench/skills/{version_dir.name}/{rel} was edited after its snapshot ({commit[:9]})")
 
+    # Verify frozen pre-registration file hashes recorded in bench/prose/ANALYSIS_PLAN.md.
+    analysis_plan = ROOT / "bench" / "prose" / "ANALYSIS_PLAN.md"
+    if analysis_plan.is_file():
+        for fname, expected_sha in re.findall(
+            r"^\|\s*`([^`]+\.(?:yaml|md))`\s*\|\s*`([0-9a-f]{64})`\s*\|",
+            analysis_plan.read_text(encoding="utf-8"),
+            flags=re.M,
+        ):
+            target_file = ROOT / "bench" / "prose" / fname
+            if not target_file.is_file():
+                fail(f"ANALYSIS_PLAN.md references missing frozen file: {fname}")
+            actual_sha = hashlib.sha256(target_file.read_bytes()).hexdigest()
+            if actual_sha != expected_sha:
+                fail(f"frozen file bench/prose/{fname} sha256 {actual_sha} != {expected_sha}")
+
     # tasks-forced.yaml is generated from tasks.yaml; a stale copy would run different paragraphs.
     forced = subprocess.run(
         [sys.executable, str(ROOT / "bench" / "prose" / "make_forced.py"), "--check"],
@@ -296,6 +363,14 @@ def main() -> int:
             count += 1
     if count < 8:
         fail("eval set is too small")
+
+    for doc_path, pat in (
+        (ROOT / "evals" / "README.md", r"The\s+(\d+)\s+cases\s+cover"),
+        (ROOT / "site" / "evaluation.qmd", r"holds\s+(\d+)\s+routing\s+and\s+behaviour\s+cases"),
+    ):
+        m = re.search(pat, doc_path.read_text(encoding="utf-8"))
+        if not m or int(m.group(1)) != count:
+            fail(f"{doc_path.relative_to(ROOT)} case count does not match evals/cases.jsonl ({count})")
 
     # The site links skill files by GitHub URL rather than copying them, and Quarto does not
     # check absolute URLs, so a renamed or deleted file would leave a dead link unnoticed.

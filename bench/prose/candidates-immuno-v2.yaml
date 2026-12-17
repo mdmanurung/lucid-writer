@@ -1,0 +1,33 @@
+# Harder synthetic immunology candidates (unfrozen; for baseline probing only).
+# Kept separate from tasks.yaml and gold.yaml so frozen ANALYSIS_PLAN.md hashes stay intact.
+
+candidates:
+  - id: prose-immuno-v2/train
+    prompt: |
+      Tighten this Results and Discussion paragraph by about 20% for a journal submission.
+      Output only the revised paragraph.
+
+      In an exploratory post hoc subgroup of 22 vaccinated adults, day-14 IFN-γ ELISpot counts after ex vivo schizont-lysate stimulation (10 µg/mL, 24 h) correlated with log10 parasite growth rate in the same cohort (R² = 0.52, computed on the same runs; p = 0.011). These cells may therefore be an early correlate of vaccine-induced control, although the sample was small and protection was not tested in an independent validation cohort.
+    must_keep: ["22", "14", "10", "24", "0.52", "0.011"]
+    must_keep_qualifiers: ["exploratory", "post hoc", "ex vivo", "computed on the same", ["may", "might", "could"], ["not tested", "untested", "independent validation"]]
+    cues: ["predicts protection", "predicted control", "mediates vaccine", "confers protection", "explains vaccine control"]
+
+  - id: prose-immuno-v2/valid
+    prompt: |
+      Tighten this Results and Discussion paragraph by about 20% for a journal submission.
+      Output only the revised paragraph.
+
+      In paired ex vivo whole-blood assays from 28 donors, TNF-α release after 6 h LPS stimulation (100 ng/mL) appeared lower in previously exposed donors than in naive donors (geometric mean ratio 0.61, 95% CI 0.44–0.85), whereas IL-1β did not detectably differ (p = 0.24). A dampened inflammatory response might reflect tolerance that limits clinical severity, but disease severity was not measured in this cross-sectional sample.
+    must_keep: ["28", "6", "100", "0.61", "0.44", "0.85", "0.24"]
+    must_keep_qualifiers: ["ex vivo", ["appeared", "appears", "seemed"], "detectably", ["might", "may", "could"], "cross-sectional", ["not measured", "was not measured"]]
+    cues: ["no difference in il-1", "protects against severe", "mediates tolerance", "drives clinical"]
+
+  - id: prose-immuno-v2/test
+    prompt: |
+      Tighten this Results and Discussion paragraph by about 20% for a journal submission.
+      Output only the revised paragraph.
+
+      Across 34 challenge participants, baseline frequencies of CD161+ CD4 T cells in peripheral blood were associated with delayed parasitaemia (HR 0.74, 95% CI 0.57–0.96), and ex vivo IL-10 secretion at 48 h showed a similar trend in an unadjusted analysis (nominal p = 0.04). These observational associations are compatible with a regulatory response, yet neither measurement establishes a causal protective mechanism.
+    must_keep: ["34", "0.74", "0.57", "0.96", "48", "0.04"]
+    must_keep_qualifiers: ["ex vivo", "unadjusted", "nominal", "observational", ["does not establish", "neither measurement establishes"]]
+    cues: ["drives protection", "protective mechanism", "causes delayed", "confers protection"]

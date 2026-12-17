@@ -165,6 +165,9 @@ def _validate(path: Path, strict: bool) -> tuple[list[str], list[str]]:
             if status and status not in STATUSES:
                 errors.append(f"line {line_no}: invalid status {row['status']!r}")
 
+            if status == "supported" and not row["claim"].strip():
+                errors.append(f"line {line_no}: supported claim {cid or '(unnamed)'} has empty claim text")
+
             # When evidence.csv exists it takes precedence over the `evidence` column.
             if status == "supported" and not use_evidence_file and not row["evidence"].strip():
                 errors.append(f"line {line_no}: supported claim has no evidence")
@@ -225,6 +228,8 @@ def self_test() -> int:
 
     causal = f"{head11}\nC1,x,INFERENCE,e,s,CAUSAL,supported,l,,exploratory,\n"
     run("legacy ledger stays valid", f"{head9}\nC1,x,OBSERVED,e,s,DESCRIPTIVE,supported,l,\n")
+    run("supported claim needs claim text", f"{head9}\nC1,,OBSERVED,e,s,DESCRIPTIVE,supported,l,\n",
+        errors=1, text="empty claim text")
     run("10-column ledger valid", f"{head10}\nC1,x,OBSERVED,e,s,DESCRIPTIVE,supported,l,,\n")
     run("warrant missing is a warning", causal, warnings=1, text="no warrant")
     run("warrant missing fails under strict", causal, strict=True, errors=1, text="no warrant")

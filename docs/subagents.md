@@ -54,6 +54,10 @@ User-level custom agents use:
 
 The included Codex agents use `sandbox_mode = "read-only"` and inherit compatible parent-session configuration.
 
+## Antigravity
+
+The canonical `agents/lucid-*.md` files declare `tools:` as a YAML sequence (`- Read`, `- Grep`, `- Glob`) so Claude Code and Antigravity share one source. `scripts/stage_agy.py` bundles them into `lucid-writer-agy.zip`, and `agy plugin install` registers all three read-only reviewers (`lucid-evidence-auditor`, `lucid-skeptical-reviewer`, and `lucid-manuscript-preflight`) automatically.
+
 ## Example
 
 ```text

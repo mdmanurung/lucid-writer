@@ -1,0 +1,52 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node hooks/test.js
+      - run: python skills/lucid-writer/scripts/rules.py --self-test
+      - run: python skills/lucid-writer/scripts/voice_profile.py --self-test
+      - run: python bench/gate/gate.py --self-test
+      - run: python scripts/validate_repo.py
+      - run: python scripts/stage_agy.py --self-test
+      - run: python skills/lucid-writer/scripts/lint.py --self-test
+      - run: python skills/lucid-writer/scripts/validate_ledger.py skills/lucid-writer/assets/claim-evidence-ledger.csv
+      - run: python skills/lucid-writer/scripts/validate_ledger.py --self-test
+      - run: python skills/lucid-writer/scripts/qualifier_check.py --self-test
+      - run: python skills/lucid-writer/scripts/init_project.py --self-test
+      - run: python bench/prose/make_forced.py --self-test
+      - run: python evals/run_cases.py --self-test
+      - run: bash -n scripts/install.sh
+      - run: bash scripts/build_skill_zip.sh dist/lucid-writer-skill.zip
+      - run: python scripts/stage_agy.py /tmp/lucid-agy/lucid-writer --zip dist/lucid-writer-agy.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-zips
+          path: |
+            dist/lucid-writer-skill.zip
+            dist/lucid-writer-agy.zip
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/lucid-writer-skill.zip
+            dist/lucid-writer-agy.zip
